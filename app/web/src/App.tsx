@@ -2,6 +2,7 @@ import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom"
 import { Brand } from "./components/Brand";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { useAuth } from "./lib/auth";
+import { useTheme } from "./lib/theme";
 import { UpdateProvider, useUpdate } from "./lib/update";
 import { AuthPage } from "./pages/Auth";
 import { Dashboard } from "./pages/Dashboard";
@@ -48,6 +49,7 @@ function AppBar() {
           <span className="mono">{status?.current_version || "—"}</span>
           {available && <span className="version-pill__dot" />}
         </button>
+        <ThemeToggle />
         <span className="who">
           signed in as <b>{user}</b>
         </span>
@@ -56,6 +58,30 @@ function AppBar() {
         </button>
       </div>
     </header>
+  );
+}
+
+function ThemeToggle() {
+  const { resolved, toggle } = useTheme();
+  const dark = resolved === "dark";
+  return (
+    <button
+      className="theme-toggle"
+      onClick={toggle}
+      title={dark ? "Switch to light" : "Switch to dark"}
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+    >
+      {dark ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12.5 3a7.5 7.5 0 1 0 8.5 9.7A6 6 0 0 1 12.5 3Z" />
+        </svg>
+      )}
+    </button>
   );
 }
 
