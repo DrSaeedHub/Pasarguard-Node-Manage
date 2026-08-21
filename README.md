@@ -125,6 +125,3 @@ later picks up right where you left off. The nodes you installed on other
 servers keep running either way — they're independent once they're up.
 
 ---
-
-For developers: run it locally with `python run.py` (Python 3.11+ and Node.js
-20+), and see [CLAUDE.md](CLAUDE.md) for how it's built, versioned, and released.
