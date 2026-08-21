@@ -1,0 +1,401 @@
+#!/usr/bin/env bash
+#
+# pgm -- the PasarGuard Manager management CLI.
+#
+# Everything here has a browser equivalent. The difference is that these keep
+# working when the browser one cannot be reached: nobody knows the password, the
+# port was changed to one that was already taken, the panel will not start. That
+# is what this tool is for, and why it talks to systemd and to the database
+# rather than to the panel's own API.
+#
+# Run it with no arguments for a menu.
+#
+set -euo pipefail
+
+readonly SUPPORT_DIR="/usr/local/share/pasarguard-manager"
+readonly CLI_ENV_PATH="$SUPPORT_DIR/cli.env"
+readonly CACHED_INSTALLER="$SUPPORT_DIR/install.sh"
+readonly DEFAULT_REPO="DrSaeedHub/Pasarguard-Node-Manage"
+
+# Defaults, overridden by whatever the installer recorded. A host installed from
+# a fork keeps following the fork, because these came from the install.
+APP_DIR="/opt/pasarguard-manager"
+ENV_PATH="/etc/pasarguard-manager.env"
+DATA_DIR="/var/lib/pasarguard-manager"
+SERVICE_NAME="pasarguard-manager"
+RELEASE_REPO="$DEFAULT_REPO"
+RELEASE_BASE="https://github.com/$DEFAULT_REPO/releases/download"
+INSTALLER_URL="https://raw.githubusercontent.com/$DEFAULT_REPO/master/scripts/install.sh"
+
+if [[ -f "$CLI_ENV_PATH" ]]; then
+  # A file this script wrote itself, holding no secrets, so sourcing it is safe.
+  # shellcheck disable=SC1090
+  . "$CLI_ENV_PATH"
+fi
+
+VENV_PYTHON="$APP_DIR/.venv/bin/python"
+
+say() { printf '%s\n' "$*" >&2; }
+step() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+require_root() {
+  [[ $EUID -eq 0 ]] || die "This has to run as root."
+}
+
+usage() {
+  cat >&2 <<'USAGE'
+pgm -- manage the PasarGuard Manager panel on this server.
+
+  pgm                      Open the menu
+  pgm status               Version, service state and the URL the panel is on
+  pgm url                  Print the panel's URL
+  pgm start|stop|restart   Control the service
+  pgm logs [-n 100] [-f]   Read the service log
+  pgm update [--version v] Install the newest release (or a named one)
+  pgm password             Set an account's password, creating it if needed
+  pgm users                List the accounts that can sign in
+  pgm port <port>          Move the panel to another port
+  pgm path <path|none>     Change the secret web path ('none' serves at the root)
+  pgm edit-env             Edit the environment file, then restart
+  pgm uninstall            Remove the panel
+  pgm version              Print the installed version
+
+Flags: --yes skips confirmation, --version <tag> picks a release for update.
+USAGE
+}
+
+# --------------------------------------------------------------- reading state
+
+installed_version() {
+  if [[ -f "$APP_DIR/VERSION" ]]; then
+    head -n1 "$APP_DIR/VERSION"
+  else
+    printf 'unknown'
+  fi
+}
+
+service_state() {
+  systemctl is-active "$SERVICE_NAME" 2>/dev/null || true
+}
+
+# The address is asked of the panel's own code rather than read from the
+# environment file: the file is a seed, and the Settings page can have moved the
+# panel since. `python -m app.address` answers with what is actually stored.
+address_json() {
+  [[ -x "$VENV_PYTHON" ]] || return 1
+  (cd "$APP_DIR" && set -a && . "$ENV_PATH" && set +a && "$VENV_PYTHON" -m app.address 2>/dev/null)
+}
+
+json_field() {
+  # One field out of a flat JSON object, without needing python or jq to be on
+  # the PATH of whatever shell this is running in.
+  local json="$1" key="$2"
+  printf '%s' "$json" | sed -n "s/.*\"$key\"[[:space:]]*:[[:space:]]*\"\{0,1\}\([^\",}]*\)\"\{0,1\}.*/\1/p" | head -n1
+}
+
+env_value() {
+  local key="$1"
+  [[ -f "$ENV_PATH" ]] || return 1
+  sed -n "s/^${key}=//p" "$ENV_PATH" | tail -n1
+}
+
+panel_url() {
+  local json port path host
+  json="$(address_json || true)"
+  if [[ -n "$json" ]]; then
+    port="$(json_field "$json" port)"
+    path="$(json_field "$json" web_path)"
+  fi
+  [[ -n "${port:-}" ]] || port="$(env_value BACKEND_PORT || true)"
+  [[ -n "${path:-}" ]] || path="$(env_value WEB_PATH || true)"
+  host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  [[ -n "$host" ]] || host="127.0.0.1"
+  if [[ -z "${path:-}" ]]; then
+    printf 'http://%s:%s/' "$host" "${port:-8000}"
+  else
+    printf 'http://%s:%s/%s/' "$host" "${port:-8000}" "$path"
+  fi
+}
+
+cmd_status() {
+  local state json
+  state="$(service_state)"
+  json="$(address_json || true)"
+  say ""
+  say "  Version:  $(installed_version)"
+  say "  Service:  $SERVICE_NAME ($([[ -n "$state" ]] && printf '%s' "$state" || printf 'not installed'))"
+  say "  URL:      $(panel_url)"
+  if [[ -n "$json" ]]; then
+    local stored_port stored_path file_port file_path
+    stored_port="$(json_field "$json" port)"
+    stored_path="$(json_field "$json" web_path)"
+    file_port="$(env_value BACKEND_PORT || true)"
+    file_path="$(env_value WEB_PATH || true)"
+    # Saying so out loud matters: the file is what an operator reads when they
+    # cannot reach the panel, and it is allowed to disagree with the database.
+    if [[ "$stored_port" != "$file_port" || "$stored_path" != "$file_path" ]]; then
+      say ""
+      warn "The stored address and $ENV_PATH disagree."
+      say "  stored:  port $stored_port, path '${stored_path:-(root)}'   <- what the panel uses"
+      say "  file:    port $file_port, path '${file_path:-(root)}'"
+      say "  Edit the file and restart to override the stored one."
+    fi
+  fi
+  say "  Files:    $APP_DIR"
+  say "  Data:     $DATA_DIR"
+  say "  Source:   $RELEASE_REPO"
+  say ""
+  if [[ -n "$state" && "$state" != "active" ]]; then
+    say "The service is not running. The last few lines of its log:"
+    journalctl -u "$SERVICE_NAME" -n 15 --no-pager 2>/dev/null || true
+    say ""
+  fi
+}
+
+# --------------------------------------------------------------- the installer
+
+# run_installer executes the install script with whatever arguments are given.
+#
+# The cached copy is preferred over the network: the most likely reason somebody
+# is running this is that something is already wrong, and requiring a download
+# then is unkind. It is refreshed from the recorded URL when it is missing, or
+# when an update is asked for -- an update should install the newest installer
+# too, since that is what knows how to install the newest release.
+run_installer() {
+  local refresh="$1"
+  shift
+  local script="$CACHED_INSTALLER"
+
+  if [[ "$refresh" == "refresh" || ! -f "$script" ]]; then
+    local fresh
+    fresh="$(mktemp)"
+    if curl -fsSL --connect-timeout 15 --retry 2 -o "$fresh" "$INSTALLER_URL" 2>/dev/null ||
+       wget -q --timeout=15 --tries=3 -O "$fresh" "$INSTALLER_URL" 2>/dev/null; then
+      if bash -n "$fresh" 2>/dev/null; then
+        script="$fresh"
+      else
+        rm -f "$fresh"
+        [[ -f "$CACHED_INSTALLER" ]] || die "The installer downloaded from $INSTALLER_URL is not a valid script."
+        warn "The downloaded installer did not parse; using the cached copy."
+      fi
+    else
+      rm -f "$fresh"
+      [[ -f "$CACHED_INSTALLER" ]] ||
+        die "The installer could not be downloaded from $INSTALLER_URL and there is no cached copy."
+      warn "The installer could not be downloaded; using the cached copy."
+    fi
+  fi
+
+  bash "$script" --repo "$RELEASE_REPO" --release-base "$RELEASE_BASE" \
+    --installer-url "$INSTALLER_URL" "$@"
+}
+
+cmd_update() {
+  require_root
+  local version="latest" assume_yes=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --version) version="${2:-latest}"; shift 2 ;;
+      --yes|-y) assume_yes=1; shift ;;
+      *) die "Unknown argument to update: $1" ;;
+    esac
+  done
+
+  if (( assume_yes == 0 )); then
+    say ""
+    say "This installs $version over the running panel."
+    say "The database, the accounts, the registered panels and the nodes are kept."
+    say "The panel restarts at the end, so open sessions drop for a moment."
+    read -r -p "Continue? [y/N] " reply </dev/tty || true
+    [[ "$reply" =~ ^[Yy]$ ]] || { say "Nothing was changed."; exit 0; }
+  fi
+
+  step "Updating to $version"
+  run_installer refresh --upgrade --version "$version" --yes --no-menu
+}
+
+cmd_password() {
+  require_root
+  [[ -x "$VENV_PYTHON" ]] || die "The panel is not installed here."
+  local username="" password=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --username) username="${2:-}"; shift 2 ;;
+      --password) password="${2:-}"; shift 2 ;;
+      *) die "Unknown argument to password: $1" ;;
+    esac
+  done
+
+  if [[ -z "$username" ]]; then
+    read -r -p "Username [admin]: " username </dev/tty || true
+    username="${username:-admin}"
+  fi
+  if [[ -z "$password" ]]; then
+    local confirm=""
+    while :; do
+      read -r -s -p "New password: " password </dev/tty || true
+      printf '\n' >&2
+      (( ${#password} >= 6 )) || { warn "At least 6 characters."; continue; }
+      read -r -s -p "Confirm password: " confirm </dev/tty || true
+      printf '\n' >&2
+      [[ "$password" == "$confirm" ]] && break
+      warn "The two passwords do not match."
+    done
+  fi
+
+  (cd "$APP_DIR" && set -a && . "$ENV_PATH" && set +a &&
+    "$VENV_PYTHON" -m app.manage password --username "$username" --password "$password")
+}
+
+cmd_users() {
+  require_root
+  [[ -x "$VENV_PYTHON" ]] || die "The panel is not installed here."
+  (cd "$APP_DIR" && set -a && . "$ENV_PATH" && set +a && "$VENV_PYTHON" -m app.manage users)
+}
+
+# set_address stores a new port or web path and restarts, which is the only way
+# a change takes effect: the prefix is a mount point decided when the process
+# starts.
+set_address() {
+  require_root
+  [[ -x "$VENV_PYTHON" ]] || die "The panel is not installed here."
+  (cd "$APP_DIR" && set -a && . "$ENV_PATH" && set +a &&
+    "$VENV_PYTHON" -m app.manage address "$@") >/dev/null
+  step "Restarting the panel"
+  systemctl restart "$SERVICE_NAME"
+  say ""
+  say "  URL:  $(panel_url)"
+  say ""
+}
+
+cmd_port() {
+  local port="${1:-}"
+  [[ "$port" =~ ^[0-9]+$ ]] || die "Usage: pgm port <port>"
+  (( port > 0 && port < 65536 )) || die "The port must be between 1 and 65535."
+  set_address --port "$port"
+}
+
+cmd_path() {
+  local path="${1-}"
+  [[ $# -ge 1 ]] || die "Usage: pgm path <path|none>"
+  # "none" is how the root is asked for from a shell, matching the installer's
+  # prompt. An empty argument means the same thing.
+  [[ "${path,,}" == "none" ]] && path=""
+  if [[ -n "$path" && ! "$path" =~ ^[A-Za-z0-9._~-]+$ ]]; then
+    die "The web path may contain only letters, digits, dot, underscore, tilde and hyphen."
+  fi
+  set_address --web-path "$path"
+}
+
+cmd_logs() {
+  local lines=100 follow=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -n) lines="${2:-100}"; shift 2 ;;
+      -f|--follow) follow=1; shift ;;
+      *) die "Unknown argument to logs: $1" ;;
+    esac
+  done
+  if (( follow == 1 )); then
+    journalctl -u "$SERVICE_NAME" -n "$lines" -f --no-pager
+  else
+    journalctl -u "$SERVICE_NAME" -n "$lines" --no-pager
+  fi
+}
+
+cmd_edit_env() {
+  require_root
+  [[ -f "$ENV_PATH" ]] || die "$ENV_PATH does not exist."
+  "${EDITOR:-nano}" "$ENV_PATH"
+  say ""
+  say "The panel adopts a changed port or web path from this file when it restarts."
+  read -r -p "Restart now? [Y/n] " reply </dev/tty || true
+  [[ "$reply" =~ ^[Nn]$ ]] || { systemctl restart "$SERVICE_NAME"; say "Restarted. URL: $(panel_url)"; }
+}
+
+cmd_uninstall() {
+  require_root
+  run_installer keep --uninstall "$@"
+}
+
+# --------------------------------------------------------------------- menu
+
+menu() {
+  local state url
+  while :; do
+    state="$(service_state)"
+    url="$(panel_url)"
+    printf '\n'
+    printf '  \033[1mPasarGuard Manager\033[0m  %s\n' "$(installed_version)"
+    printf '  %s   %s\n' "$([[ "$state" == "active" ]] && printf '\033[32m● running\033[0m' || printf '\033[31m● %s\033[0m' "${state:-not installed}")" "$url"
+    printf '\n'
+    printf '   1) Status\n'
+    printf '   2) Update the panel\n'
+    printf '   3) Reset a password\n'
+    printf '   4) Change the port\n'
+    printf '   5) Change the web path\n'
+    printf '   6) Restart\n'
+    printf '   7) Stop\n'
+    printf '   8) Logs (last 100 lines)\n'
+    printf '   9) Edit the environment file\n'
+    printf '  10) Uninstall\n'
+    printf '   0) Quit\n'
+    printf '\n'
+    local choice=""
+    read -r -p "  Choose: " choice </dev/tty || return 0
+    printf '\n'
+    case "$choice" in
+      1) cmd_status ;;
+      2) cmd_update ;;
+      3) cmd_password ;;
+      4)
+        local port=""
+        read -r -p "  New port: " port </dev/tty || true
+        [[ -n "$port" ]] && cmd_port "$port"
+        ;;
+      5)
+        local path=""
+        say "  A secret prefix the panel is served under. Type none to serve it at the root."
+        read -r -p "  New web path: " path </dev/tty || true
+        [[ -n "$path" ]] && cmd_path "$path"
+        ;;
+      6) systemctl restart "$SERVICE_NAME" && say "Restarted." ;;
+      7) systemctl stop "$SERVICE_NAME" && say "Stopped." ;;
+      8) journalctl -u "$SERVICE_NAME" -n 100 --no-pager || true ;;
+      9) cmd_edit_env ;;
+      10) cmd_uninstall ;;
+      0|q|Q) return 0 ;;
+      *) warn "Not one of the options." ;;
+    esac
+  done
+}
+
+# --------------------------------------------------------------------- entry
+
+command="${1-}"
+[[ $# -gt 0 ]] && shift || true
+
+case "$command" in
+  "")
+    [[ -e /dev/tty ]] || { usage; exit 1; }
+    menu
+    ;;
+  status) cmd_status ;;
+  url) panel_url; printf '\n' ;;
+  start) require_root; systemctl start "$SERVICE_NAME"; say "Started." ;;
+  stop) require_root; systemctl stop "$SERVICE_NAME"; say "Stopped." ;;
+  restart) require_root; systemctl restart "$SERVICE_NAME"; say "Restarted. URL: $(panel_url)" ;;
+  logs) cmd_logs "$@" ;;
+  update) cmd_update "$@" ;;
+  password) cmd_password "$@" ;;
+  users) cmd_users ;;
+  port) cmd_port "${1-}" ;;
+  path) cmd_path "$@" ;;
+  edit-env) cmd_edit_env ;;
+  uninstall) cmd_uninstall "$@" ;;
+  version) installed_version; printf '\n' ;;
+  -h|--help|help) usage ;;
+  *) usage; die "Unknown command: $command" ;;
+esac

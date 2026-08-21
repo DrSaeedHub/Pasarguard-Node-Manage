@@ -1,0 +1,33 @@
+# Normalise line endings so the repository stores LF for text, regardless of the
+# contributor's platform. This matters most for the shell scripts: a script with
+# CRLF endings fails on Linux with "bad interpreter" or "$'\r': command not
+# found", and these are exactly the files an installer runs on a Linux server.
+
+* text=auto eol=lf
+
+# Scripts and the CLI are LF, always, and executable.
+*.sh        text eol=lf
+scripts/pgm text eol=lf
+
+# Web/text sources: LF.
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.css  text eol=lf
+*.html text eol=lf
+*.py   text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+VERSION text eol=lf
+
+# Binary assets: never touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.tar.gz binary

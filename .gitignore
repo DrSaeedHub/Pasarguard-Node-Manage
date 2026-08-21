@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+CLAUDE.md
+
+# Runtime data: the SQLite database, generated keys, update state and logs.
+# Never committed -- this is what a backup copies.
+/data/
+
+# Node / Vite (frontend lives under app/web now)
+app/web/node_modules/
+app/web/dist/
+app/web/.vite/
+app/web/*.tsbuildinfo
+app/web/vite.config.d.ts
+
+# Build output
+/dist/
+
+# misc
+.DS_Store
+*.log
+_runtest.log*
