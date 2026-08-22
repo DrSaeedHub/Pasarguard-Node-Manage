@@ -239,28 +239,6 @@
   display: grid;
   gap: var(--s5);
 }
-@media (min-width: 960px) {
-  .set {
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: var(--s8);
-    align-items: start;
-  }
-  .set__index {
-    position: sticky;
-    top: var(--s8);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-}
-.set__index {
-  display: none;
-}
-@media (min-width: 960px) {
-  .set__index {
-    display: flex;
-  }
-}
 .set__link {
   padding: 7px 10px;
   border-radius: var(--r-ctl);

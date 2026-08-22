@@ -13,14 +13,6 @@
 
 export type Kind = "ok" | "warn" | "err" | "busy" | "idle";
 
-const GLYPH: Record<Kind, string> = {
-  ok: "●", // ● present
-  warn: "◆", // ◆ needs attention
-  err: "▲", // ▲ the only angular shape
-  busy: "◐", // ◐ in flight
-  idle: "○", // ○ absent
-};
-
 const NODE_KIND: Record<string, Kind> = {
   connected: "ok",
   connecting: "busy",
@@ -52,12 +44,18 @@ export function Pill({ kind, label }: { kind: Kind; label: string }) {
   const live = kind === "busy";
   return (
     <span className={`pill pill--${kind}${live ? " pill--live" : ""}`}>
-      {/* The glyph, not a generic dot: a filled disc is present, a hollow ring
-          absent, a triangle the only angular shape. Shape carries the state as
-          well as colour, so it survives a colour-blind reader. */}
-      <span className="pill__g" aria-hidden="true">
-        {GLYPH[kind]}
-      </span>
+      {/* A healthy state gets a check, everything else a dot — the label always
+          carries the word, so colour never stands alone. */}
+      {kind === "ok" ? (
+        <span className="pill__i" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" strokeWidth="2" />
+            <path d="m8.5 12.5 2.5 2.5 4.5-5" />
+          </svg>
+        </span>
+      ) : (
+        <span className="pill__g" aria-hidden="true" />
+      )}
       {label}
     </span>
   );

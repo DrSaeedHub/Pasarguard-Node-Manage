@@ -6,11 +6,8 @@ import { IconChevron, IconPlus } from "../ui/Icon";
 import { PanelStatusPill, panelState } from "../ui/Status";
 
 /**
- * The fleet, and the panels in it.
- *
- * The strip at the top is the one big-number moment on this screen: three
- * figures in 34px tabular mono, so the state of everything you run is readable
- * from across the room. Everything below it is quiet.
+ * The fleet at a glance: stat cards up top, then the panels — a table on
+ * desktop, cards on mobile.
  */
 export function Dashboard() {
   const navigate = useNavigate();
@@ -19,13 +16,14 @@ export function Dashboard() {
 
   const nodes = panels?.reduce((n, p) => n + p.node_count, 0) ?? 0;
   const linked = panels?.filter((p) => p.status === "Connected").length ?? 0;
-  const broken = panels?.filter((p) => p.status === "AuthFailed" || p.status === "Unreachable").length ?? 0;
+  const broken =
+    panels?.filter((p) => p.status === "AuthFailed" || p.status === "Unreachable").length ?? 0;
 
   return (
     <div className="page">
       <div className="page__head">
         <div>
-          <h1 className="page__title">Panels</h1>
+          <h1 className="page__title">Dashboard</h1>
           <p className="page__sub">
             Every PasarGuard panel you manage, and the nodes connected to each.
           </p>
@@ -74,11 +72,67 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="grid stagger">
+          <div className="section">
+            <div className="section__t">
+              Panels <span className="section__n">{panels.length}</span>
+            </div>
+          </div>
+
+          {/* desktop: a table */}
+          <div className="only-desktop-b">
+            <div className="card tcard">
+              <div className="tscroll">
+                <table className="dtable">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 140 }}>Status</th>
+                      <th>Name</th>
+                      <th>Address</th>
+                      <th>Admin</th>
+                      <th style={{ width: 90 }}>Nodes</th>
+                      <th className="tact" style={{ width: 60 }} aria-label="Open" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {panels.map((p) => (
+                      <tr
+                        key={p.id}
+                        className="clickable"
+                        onClick={() => navigate(`/panels/${p.id}`)}
+                      >
+                        <td>
+                          <PanelStatusPill status={p.status} />
+                        </td>
+                        <td>
+                          <span className="tname">{p.name}</span>
+                          {p.status_message && p.status !== "Connected" && (
+                            <span className="tsub tsub--err" title={p.status_message}>
+                              {p.status_message}
+                            </span>
+                          )}
+                        </td>
+                        <td className="tmono">{p.base_url}</td>
+                        <td className="tmono">{p.admin_username}</td>
+                        <td className="tmono">{p.node_count}</td>
+                        <td className="tact">
+                          <span className="pcard__go">
+                            <IconChevron size={15} />
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* mobile: cards */}
+          <div className="grid only-mobile-b">
             {panels.map((p) => (
               <button
                 key={p.id}
-                className="plate pcard"
+                className="card pcard"
                 data-state={panelState(p.status)}
                 onClick={() => navigate(`/panels/${p.id}`)}
               >

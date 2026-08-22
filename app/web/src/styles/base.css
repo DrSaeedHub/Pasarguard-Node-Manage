@@ -1,4 +1,4 @@
-/* AURORA — reset, the mesh, and the mobile-native document rules. */
+/* Reset, document rules, and the mobile-native document details. */
 
 *,
 *::before,
@@ -17,7 +17,7 @@ body {
   margin: 0;
   min-height: 100svh;
   overscroll-behavior-y: none;
-  background-color: var(--canvas);
+  background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--t-body);
@@ -29,61 +29,12 @@ body {
   font-variant-numeric: tabular-nums slashed-zero;
 }
 
-/*
- * The aurora.
- *
- * Four soft colour fields, fixed to the viewport so the glass above always has
- * something to refract and the whole app feels like one lit space rather than
- * a stack of panels. It drifts slowly — slow enough that you notice it only if
- * you look, which is the point.
- */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -20%;
-  z-index: 0;
-  pointer-events: none;
-  opacity: var(--mesh-alpha);
-  background:
-    radial-gradient(38rem 32rem at 12% 8%, var(--mesh-1), transparent 65%),
-    radial-gradient(34rem 30rem at 88% 4%, var(--mesh-2), transparent 62%),
-    radial-gradient(40rem 34rem at 78% 82%, var(--mesh-3), transparent 66%),
-    radial-gradient(36rem 32rem at 18% 92%, var(--mesh-4), transparent 64%);
-  filter: blur(28px) saturate(125%);
-  animation: drift 34s ease-in-out infinite alternate;
-}
-@keyframes drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(2%, -1.5%, 0) scale(1.06);
-  }
-  100% {
-    transform: translate3d(-1.5%, 2%, 0) scale(1.03);
-  }
-}
-
-/* A whisper of grain, so the large gradients do not band on cheap panels. */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-size: 200px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 #root {
   position: relative;
   z-index: 1;
   min-height: 100svh;
 }
 
-/* Headings are the display voice — a real sans, tight and confident. Never
-   monospace: that is what made the last attempt read as a terminal. */
 h1,
 h2,
 h3,
@@ -91,8 +42,8 @@ h4 {
   margin: 0;
   font-family: var(--font-ui);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
   color: var(--text);
 }
 
@@ -148,7 +99,7 @@ pre,
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 :focus:not(:focus-visible) {
   outline: none;
@@ -188,7 +139,6 @@ pre,
 .micro {
   font-size: var(--t-micro);
   font-weight: 500;
-  letter-spacing: 0.02em;
   color: var(--text-faint);
 }
 .muted {
@@ -216,8 +166,5 @@ pre,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-  body::before {
-    animation: none !important;
   }
 }

@@ -8,6 +8,7 @@ import { InstallWizard } from "../components/InstallWizard";
 import { NodeActionsSheet } from "../components/NodeActionsSheet";
 import { NodeLogSheet } from "../components/NodeLogSheet";
 import { NodeRow } from "../components/NodeRow";
+import { NodeTable } from "../components/NodeTable";
 import { RetryInstallSheet } from "../components/RetryInstallSheet";
 import { SyncSheet } from "../components/SyncSheet";
 import { api } from "../lib/api";
@@ -188,18 +189,29 @@ export function PanelDetail() {
           </div>
         </div>
       ) : (
-        <div className="rows stagger">
-          {nodes.map((n) => (
-            <NodeRow
-              key={n.id}
-              node={n}
-              cancelling={cancelling === n.id}
+        <>
+          <div className="only-desktop-b">
+            <NodeTable
+              nodes={nodes}
+              cancelling={cancelling}
               onMenu={setMenuNode}
               onRetry={setRetryNode}
               onCancel={cancelJob}
             />
-          ))}
-        </div>
+          </div>
+          <div className="rows only-mobile-b">
+            {nodes.map((n) => (
+              <NodeRow
+                key={n.id}
+                node={n}
+                cancelling={cancelling === n.id}
+                onMenu={setMenuNode}
+                onRetry={setRetryNode}
+                onCancel={cancelJob}
+              />
+            ))}
+          </div>
+        </>
       )}
 
       <div className="danger">

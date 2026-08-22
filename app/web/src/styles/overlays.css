@@ -1,8 +1,8 @@
 /*
- * AURORA — overlays: sheets, toasts, log panel, timeline.
+ * Overlays: sheets, toasts, the log well, and the install timeline.
  *
  * One component, two shapes: below 960px a bottom sheet that drags to dismiss,
- * at and above a centred glass dialog.
+ * at and above a centred dialog.
  */
 
 /* ═════════════════════════════════════════════════════════════════ scrim ══ */
@@ -12,8 +12,6 @@
   inset: 0;
   z-index: 60;
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(6px) saturate(120%);
-  backdrop-filter: blur(6px) saturate(120%);
   animation: scrim-in var(--d-modal) var(--ease-out-quint) both;
 }
 @keyframes scrim-in {
@@ -40,21 +38,20 @@
   color: var(--text);
   overscroll-behavior: contain;
 
-  /* mobile: a floating sheet, inset from the edges */
-  inset-inline: var(--s2);
-  bottom: calc(var(--safe-b) + var(--s2));
-  max-height: 88svh;
-  border-radius: var(--r-sheet);
+  /* mobile: a classic bottom sheet */
+  inset-inline: 0;
+  bottom: 0;
+  max-height: 90svh;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   background: var(--glass-hi);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
-  box-shadow: var(--edge), var(--sheen), var(--drop-lg);
+  box-shadow: var(--edge), var(--drop-lg);
+  padding-bottom: var(--safe-b);
   animation: sheet-in var(--d-sheet) var(--ease-drawer) both;
   touch-action: none;
 }
 @keyframes sheet-in {
   from {
-    transform: translateY(110%);
+    transform: translateY(100%);
   }
 }
 .sheet--out {
@@ -62,7 +59,7 @@
 }
 @keyframes sheet-out {
   to {
-    transform: translateY(110%);
+    transform: translateY(100%);
   }
 }
 .sheet--drag {
@@ -192,12 +189,10 @@
   padding: var(--s3) var(--s4);
   border-radius: var(--r-ctl);
   background: var(--glass-hi);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
   color: var(--text);
   font-size: var(--t-small);
   line-height: 1.5;
-  box-shadow: var(--edge), var(--sheen), var(--drop-lg);
+  box-shadow: var(--edge), var(--drop-lg);
   pointer-events: auto;
   animation: toast-in 420ms var(--ease-out-quint) both;
 }
@@ -214,24 +209,19 @@
   margin-top: 7px;
   border-radius: 50%;
   background: var(--idle);
-  box-shadow: 0 0 10px 0 var(--idle);
 }
 .toast--ok .toast__mark {
   background: var(--ok);
-  box-shadow: 0 0 10px 0 var(--ok);
 }
 .toast--err .toast__mark {
   background: var(--err);
-  box-shadow: 0 0 10px 0 var(--err);
 }
 .toast--info .toast__mark {
   background: var(--accent);
-  box-shadow: 0 0 10px 0 var(--accent);
 }
 
-/* ═════════════════════════════════════════════════════════════ log panel ══ */
-/* A dark inset well inside the glass — a place output lands, not a fake
-   terminal window. No traffic lights, no chrome. */
+/* ══════════════════════════════════════════════════════════════ log well ══ */
+/* A dark inset well — a place output lands, not a fake terminal window. */
 
 .term {
   position: relative;
@@ -239,7 +229,7 @@
   flex-direction: column;
   min-height: 0;
   border-radius: var(--r-ctl);
-  background: color-mix(in oklab, var(--canvas) 78%, transparent);
+  background: var(--canvas);
   box-shadow: inset 0 0 0 1px var(--glass-line);
   overflow: hidden;
 }
@@ -323,8 +313,7 @@
   font-size: var(--t-micro);
   font-weight: 600;
   color: var(--accent-ink);
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: var(--glow);
+  background: var(--accent);
 }
 
 /* ══════════════════════════════════════════════════════════════ timeline ══ */
@@ -391,9 +380,7 @@
 }
 .flow__row.active .flow__dot {
   background: var(--busy-soft);
-  box-shadow:
-    inset 0 0 0 1.5px var(--busy-line),
-    0 0 16px -2px var(--busy);
+  box-shadow: inset 0 0 0 1.5px var(--busy-line);
   color: var(--busy);
 }
 .flow__row.active .flow__t {
@@ -431,9 +418,8 @@
 .flowbar__fill {
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  box-shadow: 0 0 12px -2px var(--accent);
-  transition: width var(--d-modal) var(--ease-out-quart);
+  background: var(--accent);
+    transition: width var(--d-modal) var(--ease-out-quart);
 }
 
 /* ═══════════════════════════════════════════════════════════ credentials ══ */
@@ -452,7 +438,7 @@
   position: relative;
   padding: var(--s3) var(--s4);
   border-radius: var(--r-ctl);
-  background: color-mix(in oklab, var(--canvas) 70%, transparent);
+  background: var(--canvas);
   box-shadow: inset 0 0 0 1px var(--glass-line);
   font-family: var(--font-mono);
   font-size: var(--t-data);

@@ -1,17 +1,19 @@
 /*
- * AURORA — design tokens.
+ * PasarGuard Manager — design tokens.
  *
- * Frosted panels floating over a live colour mesh. Depth comes from real blur,
- * layered translucency and glow; shape is generously rounded. Colour is
- * vibrant and used freely — status still reads instantly because it is the
- * only *saturated* thing on a surface, not because everything else is grey.
+ * Language: a clean, dark operations dashboard. Near-black zinc ground, a
+ * slightly raised content panel, cards that separate with hairline borders
+ * rather than shadows, one indigo accent, soft green/amber/red status pills,
+ * and monospace reserved for machine values — numbers, addresses, versions,
+ * logs. Sans-serif everywhere else, headings semibold.
  *
- * Monospace is for machine values only: addresses, ports, keys, log output.
- * Never for headings.
+ * Token names kept stable across restyles:
+ *   --glass      card surface        --glass-hi   raised/hover surface
+ *   --glass-lo   inset well/input    --glass-line border hairline
  */
 
 /* ── fonts ─────────────────────────────────────────────────────────────────
- * Vendored latin-subset variable files. This panel runs on servers with no
+ * Vendored latin-subset variable files. The panel runs on servers with no
  * outbound access, so a webfont request that hangs would delay first paint.
  */
 @font-face {
@@ -33,18 +35,17 @@
   --font-ui: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 
-  /* ── type — bigger, with real presence ─────────────────────────────────── */
-  --t-hero: 2.25rem;    /* 36 */
-  --t-page: 1.75rem;    /* 28 */
-  --t-section: 1.125rem;/* 18 */
-  --t-name: 0.9375rem;  /* 15 */
-  --t-data: 0.8125rem;  /* 13 */
-  --t-body: 0.9375rem;  /* 15 */
-  --t-small: 0.875rem;  /* 14 */
-  --t-micro: 0.6875rem; /* 11 */
-  --t-log: 0.8125rem;   /* 13 */
+  /* ── type ─────────────────────────────────────────────────────────────── */
+  --t-page: 1.5rem;      /* 24 — page titles, semibold */
+  --t-section: 1.0625rem;/* 17 — card/section titles */
+  --t-name: 0.9063rem;   /* 14.5 — row names */
+  --t-body: 0.875rem;    /* 14 */
+  --t-small: 0.8125rem;  /* 13 */
+  --t-data: 0.8125rem;   /* 13 — mono values */
+  --t-micro: 0.75rem;    /* 12 */
+  --t-log: 0.8125rem;
 
-  /* ── space ─────────────────────────────────────────────────────────────── */
+  /* ── space ────────────────────────────────────────────────────────────── */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -54,252 +55,204 @@
   --s8: 32px;
   --s12: 48px;
 
-  /* ── shape — generous, glassy ──────────────────────────────────────────── */
-  --r-chip: 10px;
-  --r-ctl: 14px;
-  --r-card: 20px;
-  --r-sheet: 26px;
+  /* ── shape ────────────────────────────────────────────────────────────── */
+  --r-chip: 7px;
+  --r-ctl: 10px;
+  --r-card: 12px;
+  --r-lg: 16px;
+  --r-sheet: 16px;
 
-  /* ── layout ────────────────────────────────────────────────────────────── */
-  --rail-w: 248px;
-  --canvas-max: 1440px;
-  --tabbar-h: 60px;
-  --topbar-h: 56px;
+  /* ── layout ───────────────────────────────────────────────────────────── */
+  --rail-w: 280px;
+  --canvas-max: 1600px;
+  --tabbar-h: 56px;
+  --topbar-h: 54px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
 
-  /* ── motion ────────────────────────────────────────────────────────────── */
+  /* ── motion ───────────────────────────────────────────────────────────── */
   --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-quart: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-spring: linear(0, 0.5 20%, 0.87 40%, 1.03 62%, 1.005 84%, 1);
-  --d-press: 110ms;
-  --d-fast: 180ms;
-  --d-quick: 240ms;
-  --d-modal: 340ms;
-  --d-sheet: 440ms;
+  --d-press: 100ms;
+  --d-fast: 150ms;
+  --d-quick: 200ms;
+  --d-modal: 300ms;
+  --d-sheet: 380ms;
 
-  /* ══ DARK ═════════════════════════════════════════════════════════════ */
-  /* The ground the mesh is painted on. Deep indigo, never brown, never #000. */
-  --canvas: #07060f;
-  --bg: #0b0918;
+  /* ══ DARK (primary) ═══════════════════════════════════════════════════ */
+  --bg: #0b0d12;        /* page + sidebar */
+  --panel: #12151c;     /* the raised content container */
+  --canvas: #07090d;    /* deepest well: logs, code */
 
-  /* the aurora behind everything */
-  --mesh-1: #7c3aed; /* violet   */
-  --mesh-2: #db2777; /* fuchsia  */
-  --mesh-3: #0891b2; /* cyan     */
-  --mesh-4: #4338ca; /* indigo   */
-  --mesh-alpha: 0.5;
+  --glass: #171b23;     /* cards */
+  --glass-hi: #1d222c;  /* hover, raised sheets */
+  --glass-lo: #0e1117;  /* inset wells, inputs */
+  --glass-line: rgb(255 255 255 / 0.08);
+  --glass-line-hi: rgb(255 255 255 / 0.16);
 
-  /* glass: translucent white over the mesh, blurred */
-  --glass: rgb(255 255 255 / 0.055);
-  --glass-hi: rgb(255 255 255 / 0.085);
-  --glass-lo: rgb(255 255 255 / 0.03);
-  --glass-line: rgb(255 255 255 / 0.11);
-  --glass-line-hi: rgb(255 255 255 / 0.2);
-  --blur: 22px;
-  --blur-sm: 14px;
+  --text: #edeff5;
+  --text-2: #c4cad7;
+  --text-muted: #99a1b1;
+  --text-faint: #68707f;
 
-  /* solid fallbacks, used when transparency is reduced or blur unsupported */
-  --solid-1: #16132a;
-  --solid-2: #1d1937;
-  --solid-3: #262046;
+  /* the one accent — indigo */
+  --accent: #6d78f6;
+  --accent-strong: #8892ff;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(109 120 246 / 0.15);
+  --accent-line: rgb(109 120 246 / 0.4);
+  --accent-2: #6d78f6; /* legacy alias; gradients are gone */
 
-  --text: #f4f2ff;
-  --text-2: #cfcae8;
-  --text-muted: #a29dc4;
-  --text-faint: #7d78a0;
-
-  /* accent — electric violet, with a fuchsia partner for gradients */
-  --accent: #a78bfa;
-  --accent-2: #f472b6;
-  --accent-strong: #c4b5fd;
-  --accent-ink: #16082e;
-  --accent-soft: rgb(167 139 250 / 0.16);
-  --accent-line: rgb(167 139 250 / 0.42);
-
-  --ok: #34d399;
-  --ok-soft: rgb(52 211 153 / 0.16);
-  --ok-line: rgb(52 211 153 / 0.4);
+  --ok: #4ade80;
+  --ok-soft: rgb(74 222 128 / 0.12);
+  --ok-line: rgb(74 222 128 / 0.32);
   --warn: #fbbf24;
-  --warn-soft: rgb(251 191 36 / 0.16);
-  --warn-line: rgb(251 191 36 / 0.4);
-  --err: #fb7185;
-  --err-soft: rgb(251 113 133 / 0.16);
-  --err-line: rgb(251 113 133 / 0.42);
+  --warn-soft: rgb(251 191 36 / 0.12);
+  --warn-line: rgb(251 191 36 / 0.32);
+  --err: #f87171;
+  --err-soft: rgb(248 113 113 / 0.12);
+  --err-line: rgb(248 113 113 / 0.34);
   --busy: #c084fc;
-  --busy-soft: rgb(192 132 252 / 0.16);
-  --busy-line: rgb(192 132 252 / 0.42);
-  --idle: #8b86ad;
-  --idle-soft: rgb(139 134 173 / 0.14);
-  --idle-line: rgb(139 134 173 / 0.3);
+  --busy-soft: rgb(192 132 252 / 0.12);
+  --busy-line: rgb(192 132 252 / 0.34);
+  --idle: #8b93a5;
+  --idle-soft: rgb(139 147 165 / 0.11);
+  --idle-line: rgb(139 147 165 / 0.28);
 
-  /* log colours — soft, on the dark glass panel */
-  --a-fg: #d8d4f0;
-  --a-dim: #857fa8;
-  --a-green: #6ee7b7;
-  --a-red: #fda4af;
-  --a-cyan: #67e8f9;
+  /* log colours, on the dark well */
+  --a-fg: #ced4e2;
+  --a-dim: #6b7382;
+  --a-green: #6ee7a0;
+  --a-red: #fca5a5;
+  --a-cyan: #7dd3fc;
 
-  /* depth: an inner top highlight (the lit edge of glass), a hairline, and a
-     soft drop. Glow is reserved for the accent. */
+  /* depth: borders do the work; shadow only on true overlays */
   --edge: inset 0 0 0 1px var(--glass-line);
-  --sheen: inset 0 1px 0 rgb(255 255 255 / 0.14);
-  --drop: 0 2px 8px rgb(4 2 12 / 0.4), 0 12px 32px -8px rgb(4 2 12 / 0.5);
-  --drop-lg: 0 8px 24px rgb(4 2 12 / 0.5), 0 32px 64px -12px rgb(4 2 12 / 0.65);
-  --glow: 0 6px 24px -6px rgb(167 139 250 / 0.55);
-  --scrim: rgb(6 4 16 / 0.6);
+  --sheen: 0 0 #0000;
+  --drop: 0 0 #0000;
+  --drop-lg: 0 16px 48px -8px rgb(0 0 0 / 0.55), 0 4px 12px rgb(0 0 0 / 0.35);
+  --glow: 0 0 #0000;
+  --scrim: rgb(4 6 10 / 0.62);
+  --blur: 0px;
+  --blur-sm: 0px;
 
   color-scheme: dark;
 }
 
-/* ══ LIGHT ═══════════════════════════════════════════════════════════════
- * The same mesh, brightened, with white glass on top.
- */
+/* ══ LIGHT ═══════════════════════════════════════════════════════════════ */
 :root[data-theme="light"] {
-  --canvas: #eef0fb;
-  --bg: #f3f4fd;
+  --bg: #f3f4f8;
+  --panel: #ffffff;
+  --canvas: #f0f1f5;
 
-  --mesh-1: #a78bfa;
-  --mesh-2: #f9a8d4;
-  --mesh-3: #67e8f9;
-  --mesh-4: #818cf8;
-  --mesh-alpha: 0.55;
+  --glass: #ffffff;
+  --glass-hi: #f6f7fa;
+  --glass-lo: #f1f2f6;
+  --glass-line: rgb(18 24 46 / 0.1);
+  --glass-line-hi: rgb(18 24 46 / 0.18);
 
-  --glass: rgb(255 255 255 / 0.62);
-  --glass-hi: rgb(255 255 255 / 0.82);
-  --glass-lo: rgb(255 255 255 / 0.42);
-  --glass-line: rgb(255 255 255 / 0.85);
-  --glass-line-hi: rgb(255 255 255 / 1);
-  --blur: 20px;
-  --blur-sm: 12px;
+  --text: #15171f;
+  --text-2: #3d4356;
+  --text-muted: #6b7286;
+  --text-faint: #949bac;
 
-  --solid-1: #ffffff;
-  --solid-2: #f7f7fe;
-  --solid-3: #eeeefb;
-
-  --text: #1b1830;
-  --text-2: #423d63;
-  --text-muted: #625c85;
-  --text-faint: #8983a8;
-
-  --accent: #7c3aed;
-  --accent-2: #db2777;
-  --accent-strong: #6d28d9;
+  --accent: #585cf0;
+  --accent-strong: #4649d8;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(124 58 237 / 0.12);
-  --accent-line: rgb(124 58 237 / 0.32);
+  --accent-soft: rgb(88 92 240 / 0.1);
+  --accent-line: rgb(88 92 240 / 0.35);
+  --accent-2: #585cf0;
 
-  --ok: #059669;
-  --ok-soft: rgb(5 150 105 / 0.13);
-  --ok-line: rgb(5 150 105 / 0.32);
+  --ok: #16a34a;
+  --ok-soft: rgb(22 163 74 / 0.11);
+  --ok-line: rgb(22 163 74 / 0.3);
   --warn: #b45309;
-  --warn-soft: rgb(180 83 9 / 0.13);
-  --warn-line: rgb(180 83 9 / 0.3);
-  --err: #e11d48;
-  --err-soft: rgb(225 29 72 / 0.12);
-  --err-line: rgb(225 29 72 / 0.32);
+  --warn-soft: rgb(180 83 9 / 0.11);
+  --warn-line: rgb(180 83 9 / 0.28);
+  --err: #dc2626;
+  --err-soft: rgb(220 38 38 / 0.1);
+  --err-line: rgb(220 38 38 / 0.3);
   --busy: #9333ea;
-  --busy-soft: rgb(147 51 234 / 0.13);
-  --busy-line: rgb(147 51 234 / 0.32);
-  --idle: #7a749c;
-  --idle-soft: rgb(122 116 156 / 0.12);
-  --idle-line: rgb(122 116 156 / 0.28);
+  --busy-soft: rgb(147 51 234 / 0.1);
+  --busy-line: rgb(147 51 234 / 0.3);
+  --idle: #8a90a0;
+  --idle-soft: rgb(138 144 160 / 0.12);
+  --idle-line: rgb(138 144 160 / 0.28);
 
-  --a-fg: #2b2745;
-  --a-dim: #8983a8;
-  --a-green: #047857;
-  --a-red: #be123c;
-  --a-cyan: #0e7490;
+  --a-fg: #333a4d;
+  --a-dim: #949bac;
+  --a-green: #15803d;
+  --a-red: #b91c1c;
+  --a-cyan: #0369a1;
 
-  --edge: inset 0 0 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(90 80 140 / 0.09);
-  --sheen: inset 0 1px 0 rgb(255 255 255 / 1);
-  --drop: 0 2px 8px rgb(80 70 130 / 0.08), 0 12px 32px -8px rgb(80 70 130 / 0.14);
-  --drop-lg: 0 8px 24px rgb(80 70 130 / 0.12), 0 32px 64px -12px rgb(80 70 130 / 0.2);
-  --glow: 0 6px 24px -6px rgb(124 58 237 / 0.4);
-  --scrim: rgb(60 50 100 / 0.28);
+  --edge: inset 0 0 0 1px var(--glass-line);
+  --sheen: 0 0 #0000;
+  --drop: 0 1px 2px rgb(20 25 50 / 0.05);
+  --drop-lg: 0 16px 48px -8px rgb(20 25 50 / 0.2), 0 4px 12px rgb(20 25 50 / 0.08);
+  --glow: 0 0 #0000;
+  --scrim: rgb(40 45 70 / 0.32);
 
   color-scheme: light;
 }
 
+/* System preference — only while the operator has not chosen explicitly. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]):not([data-theme="light"]) {
-    --canvas: #eef0fb;
-    --bg: #f3f4fd;
+    --bg: #f3f4f8;
+    --panel: #ffffff;
+    --canvas: #f0f1f5;
 
-    --mesh-1: #a78bfa;
-    --mesh-2: #f9a8d4;
-    --mesh-3: #67e8f9;
-    --mesh-4: #818cf8;
-    --mesh-alpha: 0.55;
+    --glass: #ffffff;
+    --glass-hi: #f6f7fa;
+    --glass-lo: #f1f2f6;
+    --glass-line: rgb(18 24 46 / 0.1);
+    --glass-line-hi: rgb(18 24 46 / 0.18);
 
-    --glass: rgb(255 255 255 / 0.62);
-    --glass-hi: rgb(255 255 255 / 0.82);
-    --glass-lo: rgb(255 255 255 / 0.42);
-    --glass-line: rgb(255 255 255 / 0.85);
-    --glass-line-hi: rgb(255 255 255 / 1);
+    --text: #15171f;
+    --text-2: #3d4356;
+    --text-muted: #6b7286;
+    --text-faint: #949bac;
 
-    --solid-1: #ffffff;
-    --solid-2: #f7f7fe;
-    --solid-3: #eeeefb;
-
-    --text: #1b1830;
-    --text-2: #423d63;
-    --text-muted: #625c85;
-    --text-faint: #8983a8;
-
-    --accent: #7c3aed;
-    --accent-2: #db2777;
-    --accent-strong: #6d28d9;
+    --accent: #585cf0;
+    --accent-strong: #4649d8;
     --accent-ink: #ffffff;
-    --accent-soft: rgb(124 58 237 / 0.12);
-    --accent-line: rgb(124 58 237 / 0.32);
+    --accent-soft: rgb(88 92 240 / 0.1);
+    --accent-line: rgb(88 92 240 / 0.35);
+    --accent-2: #585cf0;
 
-    --ok: #059669;
-    --ok-soft: rgb(5 150 105 / 0.13);
-    --ok-line: rgb(5 150 105 / 0.32);
+    --ok: #16a34a;
+    --ok-soft: rgb(22 163 74 / 0.11);
+    --ok-line: rgb(22 163 74 / 0.3);
     --warn: #b45309;
-    --warn-soft: rgb(180 83 9 / 0.13);
-    --warn-line: rgb(180 83 9 / 0.3);
-    --err: #e11d48;
-    --err-soft: rgb(225 29 72 / 0.12);
-    --err-line: rgb(225 29 72 / 0.32);
+    --warn-soft: rgb(180 83 9 / 0.11);
+    --warn-line: rgb(180 83 9 / 0.28);
+    --err: #dc2626;
+    --err-soft: rgb(220 38 38 / 0.1);
+    --err-line: rgb(220 38 38 / 0.3);
     --busy: #9333ea;
-    --busy-soft: rgb(147 51 234 / 0.13);
-    --busy-line: rgb(147 51 234 / 0.32);
-    --idle: #7a749c;
-    --idle-soft: rgb(122 116 156 / 0.12);
-    --idle-line: rgb(122 116 156 / 0.28);
+    --busy-soft: rgb(147 51 234 / 0.1);
+    --busy-line: rgb(147 51 234 / 0.3);
+    --idle: #8a90a0;
+    --idle-soft: rgb(138 144 160 / 0.12);
+    --idle-line: rgb(138 144 160 / 0.28);
 
-    --a-fg: #2b2745;
-    --a-dim: #8983a8;
-    --a-green: #047857;
-    --a-red: #be123c;
-    --a-cyan: #0e7490;
+    --a-fg: #333a4d;
+    --a-dim: #949bac;
+    --a-green: #15803d;
+    --a-red: #b91c1c;
+    --a-cyan: #0369a1;
 
-    --edge: inset 0 0 0 1px rgb(255 255 255 / 0.9), 0 0 0 1px rgb(90 80 140 / 0.09);
-    --sheen: inset 0 1px 0 rgb(255 255 255 / 1);
-    --drop: 0 2px 8px rgb(80 70 130 / 0.08), 0 12px 32px -8px rgb(80 70 130 / 0.14);
-    --drop-lg: 0 8px 24px rgb(80 70 130 / 0.12), 0 32px 64px -12px rgb(80 70 130 / 0.2);
-    --glow: 0 6px 24px -6px rgb(124 58 237 / 0.4);
-    --scrim: rgb(60 50 100 / 0.28);
+    --edge: inset 0 0 0 1px var(--glass-line);
+    --sheen: 0 0 #0000;
+    --drop: 0 1px 2px rgb(20 25 50 / 0.05);
+    --drop-lg: 0 16px 48px -8px rgb(20 25 50 / 0.2), 0 4px 12px rgb(20 25 50 / 0.08);
+    --glow: 0 0 #0000;
+    --scrim: rgb(40 45 70 / 0.32);
 
     color-scheme: light;
-  }
-}
-
-/* Blur is expensive on cheap Android hardware, and some people turn
-   transparency off at the OS level. Both get flat, opaque surfaces. */
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: var(--solid-1);
-    --glass-hi: var(--solid-2);
-    --glass-lo: var(--solid-1);
-    --blur: 0px;
-    --blur-sm: 0px;
-    --mesh-alpha: 0.22;
   }
 }

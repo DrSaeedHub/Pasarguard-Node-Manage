@@ -6,6 +6,7 @@ import { DeleteNodeSheet } from "../components/DeleteNodeSheet";
 import { NodeActionsSheet } from "../components/NodeActionsSheet";
 import { NodeLogSheet } from "../components/NodeLogSheet";
 import { NodeRow } from "../components/NodeRow";
+import { NodeTable } from "../components/NodeTable";
 import { RetryInstallSheet } from "../components/RetryInstallSheet";
 import { api } from "../lib/api";
 import { usePanels } from "../lib/panels";
@@ -164,7 +165,16 @@ export function NodesAll() {
                     {g.pending ? <span className="spin" style={{ width: 10, height: 10 }} /> : g.nodes.length}
                   </span>
                 </div>
-                <div className="rows">
+                <div className="only-desktop-b">
+                  <NodeTable
+                    nodes={g.nodes}
+                    cancelling={cancelling}
+                    onMenu={(node) => setMenu({ node, panelId: g.panel.id })}
+                    onRetry={(node) => setRetry({ node, panelId: g.panel.id })}
+                    onCancel={(node) => cancelJob(g.panel.id, node)}
+                  />
+                </div>
+                <div className="rows only-mobile-b">
                   {g.nodes.map((n) => (
                     <NodeRow
                       key={n.id}

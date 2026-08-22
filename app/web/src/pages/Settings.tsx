@@ -105,15 +105,6 @@ export function Settings() {
       </div>
 
       <div className="set">
-        <nav className="set__index">
-          {SECTIONS.map((s) => (
-            <a key={s.id} className="set__link" href={`#s-${s.id}`}>
-              {s.label}
-            </a>
-          ))}
-          <SignOutRow />
-        </nav>
-
         <div className="set__doc">
           {SECTIONS.map((s) => (
             <section key={s.id} id={`s-${s.id}`} className="set__sec">

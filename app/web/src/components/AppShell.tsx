@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { usePanels } from "../lib/panels";
@@ -6,6 +7,9 @@ import { useUpdate } from "../lib/update";
 import {
   BrandMark,
   IconBack,
+  IconCheck,
+  IconChevron,
+  IconLink,
   IconMoon,
   IconNode,
   IconPanels,
@@ -18,103 +22,195 @@ import { panelState } from "../ui/Status";
 /**
  * Two shells, one component.
  *
- * >= 960px: a 240px navigation rail whose middle section IS the panel list —
- * each entry carries its own signal rail and node count. A top nav bar with
- * links and a call to action is the shape every generated dashboard wears;
- * this one is the tool's own.
+ * >= 960px: a sidebar on the page ground carrying the resource tree — the
+ * panel list IS the navigation, each entry with a status lamp and node count,
+ * and the settings sections hang under Settings the same way. The content sits
+ * on a raised, rounded panel beside it, with the fleet-status chips at its
+ * top-right.
  *
- * < 960px: a sticky top bar that shows where you are (with a back affordance on
- * pushed routes) and a bottom tab bar with three destinations. The middle tab,
- * Nodes, is a mobile-first aggregate of every node across every panel — the
- * thing you actually want when you open this on a phone.
+ * < 960px: a native-app shell — a solid top bar that shows where you are, and
+ * a bottom tab bar with three destinations.
  */
+
+const REPO = "DrSaeedHub/Pasarguard-Node-Manage";
+
+const SETTINGS_SECTIONS = [
+  { id: "account", label: "Account" },
+  { id: "accounts", label: "Accounts" },
+  { id: "address", label: "Address" },
+  { id: "updates", label: "Updates" },
+  { id: "system", label: "System" },
+];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <Rail />
       <TopBar />
-      <main className="shell__scroll">{children}</main>
+      <main className="shell__scroll">
+        <MainBar />
+        {children}
+      </main>
       <TabBar />
     </div>
   );
 }
 
-/* ── desktop rail ───────────────────────────────────────────────────────── */
+/* ── desktop sidebar ────────────────────────────────────────────────────── */
 
 function Rail() {
   const { panels } = usePanels();
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const [panelsOpen, setPanelsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(true);
+
+  const goSection = (id: string) => {
+    if (pathname !== "/settings") navigate("/settings");
+    // Two frames so the settings document exists before we scroll to it.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.getElementById(`s-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      ),
+    );
+  };
 
   return (
     <aside className="rail">
       <div className="rail__brand">
-        <BrandMark size={30} />
+        <BrandMark size={34} />
         <div style={{ minWidth: 0 }}>
           <div className="rail__wordmark">PasarGuard</div>
-          <div className="micro">control plane</div>
+          <div className="rail__sub">Node manager</div>
         </div>
       </div>
 
       <nav className="rail__nav">
-        <div className="rail__label">
-          <span className="micro">Panels</span>
+        <NavLink to="/" end className={({ isActive }) => `rail__item${isActive ? " on" : ""}`}>
+          <IconPanels size={16} />
+          <span className="n">Dashboard</span>
+        </NavLink>
+
+        <button className="rail__item" onClick={() => setPanelsOpen((o) => !o)}>
+          <IconNode size={16} />
+          <span className="n">Panels</span>
           <span className="rail__count">{panels?.length ?? ""}</span>
-        </div>
-
-        {panels?.map((p) => (
-          <button
-            key={p.id}
-            className={`rail__item${pathname === `/panels/${p.id}` ? " on" : ""}`}
-            data-state={panelState(p.status)}
-            onClick={() => navigate(`/panels/${p.id}`)}
-            title={`${p.name} — ${p.status}`}
-          >
-            <span className="rail-signal" />
-            <span className="n">{p.name}</span>
-            <span className="rail__count">{p.node_count}</span>
-          </button>
-        ))}
-
-        {panels?.length === 0 && (
-          <div className="rail__empty micro">no panels yet</div>
+          <span className={`rail__chev${panelsOpen ? " open" : ""}`}>
+            <IconChevron size={13} />
+          </span>
+        </button>
+        {panelsOpen && (
+          <div className="rail__tree">
+            {panels?.map((p) => (
+              <button
+                key={p.id}
+                className={`rail__leaf${pathname === `/panels/${p.id}` ? " on" : ""}`}
+                data-state={panelState(p.status)}
+                onClick={() => navigate(`/panels/${p.id}`)}
+                title={`${p.name} — ${p.status}`}
+              >
+                <span className="rail__dot" />
+                <span className="n">{p.name}</span>
+                <span className="rail__count">{p.node_count}</span>
+              </button>
+            ))}
+            {panels?.length === 0 && <div className="rail__leaf micro">no panels yet</div>}
+            <NavLink
+              to="/nodes"
+              className={({ isActive }) => `rail__leaf${isActive ? " on" : ""}`}
+            >
+              <IconNode size={13} />
+              <span className="n">All nodes</span>
+            </NavLink>
+          </div>
         )}
 
-        <div className="rail__label" style={{ marginTop: "var(--s4)" }}>
-          <span className="micro">Fleet</span>
-        </div>
-        <NavLink to="/nodes" className={({ isActive }) => `rail__item${isActive ? " on" : ""}`}>
-          <IconNode size={15} />
-          <span className="n">All nodes</span>
-        </NavLink>
+        <button className="rail__item" onClick={() => setSettingsOpen((o) => !o)}>
+          <IconSettings size={16} />
+          <span className="n">Settings</span>
+          <span className={`rail__chev${settingsOpen ? " open" : ""}`}>
+            <IconChevron size={13} />
+          </span>
+        </button>
+        {settingsOpen && (
+          <div className="rail__tree">
+            {SETTINGS_SECTIONS.map((s) => (
+              <button key={s.id} className="rail__leaf" onClick={() => goSection(s.id)}>
+                <span className="n">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="rail__foot">
-        <NavLink to="/settings" className={({ isActive }) => `rail__item${isActive ? " on" : ""}`}>
-          <IconSettings size={15} />
-          <span className="n">Settings</span>
-        </NavLink>
         <div className="rail__user">
-          <span className="n truncate" title={user ?? ""}>
+          <span className="n" title={user ?? ""}>
             {user}
           </span>
-          <ThemeToggle />
           <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out">
             <IconSignOut size={16} />
           </button>
         </div>
-        <VersionPill />
+        <a
+          className="rail__repo"
+          href={`https://github.com/${REPO}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="truncate">{REPO}</span>
+          <IconLink size={12} />
+        </a>
       </div>
     </aside>
+  );
+}
+
+/* ── the chips row at the top of the content panel ──────────────────────── */
+
+function MainBar() {
+  const { pathname } = useLocation();
+  const live = pathname === "/nodes" || pathname.startsWith("/panels/");
+  return (
+    <div className="mainbar">
+      <FleetChip />
+      {live && (
+        <span className="mchip mchip--live">
+          <span className="mchip__dot" style={{ background: "var(--ok)" }} />
+          Live
+        </span>
+      )}
+      <ThemeToggle />
+      <VersionPill />
+    </div>
+  );
+}
+
+/** "All N up" when every panel is connected; "K down" when not. */
+function FleetChip() {
+  const { panels } = usePanels();
+  if (!panels || panels.length === 0) return null;
+  const down = panels.filter((p) => p.status === "AuthFailed" || p.status === "Unreachable").length;
+  if (down === 0) {
+    return (
+      <span className="mchip mchip--ok">
+        <IconCheck size={13} />
+        All {panels.length} up
+      </span>
+    );
+  }
+  return (
+    <span className="mchip mchip--err">
+      {down} panel{down === 1 ? "" : "s"} down
+    </span>
   );
 }
 
 /* ── mobile chrome ──────────────────────────────────────────────────────── */
 
 const TITLES: Record<string, string> = {
-  "/": "Panels",
+  "/": "Dashboard",
   "/nodes": "All nodes",
   "/settings": "Settings",
 };
@@ -166,8 +262,7 @@ function TabBar() {
   );
 }
 
-/** NavLink sets aria-current="page" itself when active, which is what the
- *  tab-bar CSS keys the accent bar off. */
+/** NavLink sets aria-current="page" itself when active. */
 function Tab({ to, label, children }: { to: string; label: string; children: React.ReactNode }) {
   return (
     <NavLink to={to} end={to === "/"} className="tab">
