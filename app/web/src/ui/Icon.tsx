@@ -1,9 +1,8 @@
 /**
  * The icon set, drawn for this product.
  *
- * Mixing Lucide with emoji is the icon-set tell; shipping pure Lucide is the
- * "no decision" tell. These are 24-grid, 1.6 stroke, **square caps and miter
- * joins** — the shape rhyme with the chamfer and the signal rail. They inherit
+ * 24-grid, 1.75 stroke, round caps and joins — soft enough to sit with the
+ * rounded glass without reading as engineering schematics. They inherit
  * `currentColor` and carry no colour of their own.
  */
 import type { SVGProps } from "react";
@@ -18,9 +17,9 @@ function S({ size = 18, children, ...rest }: P) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="square"
-      strokeLinejoin="miter"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
       {...rest}
@@ -44,8 +43,8 @@ export const IconPanels = (p: P) => (
 /** Node — a machine with a status lamp. */
 export const IconNode = (p: P) => (
   <S {...p}>
-    <rect x="3" y="4" width="18" height="7" />
-    <rect x="3" y="13" width="18" height="7" />
+    <rect x="3" y="4" width="18" height="7" rx="2.5" />
+    <rect x="3" y="13" width="18" height="7" rx="2.5" />
     <path d="M6.5 7.5h.01M6.5 16.5h.01" strokeWidth={2.4} strokeLinecap="round" />
   </S>
 );
@@ -100,7 +99,7 @@ export const IconSync = (p: P) => (
 
 /** Install — current through a wire. */
 export const IconBolt = (p: P) => (
-  <S {...p} strokeLinejoin="miter">
+  <S {...p}>
     <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z" />
   </S>
 );
@@ -114,7 +113,7 @@ export const IconKey = (p: P) => (
 
 export const IconTerminal = (p: P) => (
   <S {...p}>
-    <rect x="2.5" y="4" width="19" height="16" />
+    <rect x="2.5" y="4" width="19" height="16" rx="3" />
     <path d="m6.5 9 3 3-3 3M13 15h4.5" />
   </S>
 );
@@ -135,7 +134,7 @@ export const IconMore = (p: P) => (
 
 export const IconCopy = (p: P) => (
   <S {...p}>
-    <rect x="8" y="8" width="12" height="12" />
+    <rect x="8" y="8" width="12" height="12" rx="3" />
     <path d="M16 5.5H4v12" opacity={0.6} />
   </S>
 );
@@ -193,26 +192,29 @@ export const IconMoon = (p: P) => (
 
 /* ── brand ──────────────────────────────────────────────────────────────── */
 
-/** The wordmark glyph: a patch point with three wires leaving it. */
-export function BrandMark({ size = 30 }: { size?: number }) {
+/**
+ * The mark: a node at the centre with four links leaving it, on the accent
+ * gradient. The gradient id is suffixed so several marks on one page do not
+ * collide.
+ */
+export function BrandMark({ size = 32 }: { size?: number }) {
+  const id = `bm${size}`;
   return (
     <span className="brandmark" aria-hidden="true">
       <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-        <rect
-          x="1"
-          y="1"
-          width="30"
-          height="30"
-          rx="7"
-          fill="var(--brand-3)"
-          stroke="var(--brand-8)"
-        />
-        <circle cx="16" cy="16" r="3.4" stroke="var(--brand-9)" strokeWidth="1.8" />
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop stopColor="var(--accent)" />
+            <stop offset="1" stopColor="var(--accent-2)" />
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="10" fill={`url(#${id})`} />
+        <circle cx="16" cy="16" r="3.6" stroke="var(--accent-ink)" strokeWidth="2" />
         <path
-          d="M16 6.2v6.4M16 19.4v6.4M6.2 16h6.4M19.4 16h6.4"
-          stroke="var(--brand-9)"
-          strokeWidth="1.8"
-          strokeLinecap="square"
+          d="M16 6v5.2M16 20.8V26M6 16h5.2M20.8 16H26"
+          stroke="var(--accent-ink)"
+          strokeWidth="2"
+          strokeLinecap="round"
         />
       </svg>
     </span>

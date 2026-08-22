@@ -1,4 +1,4 @@
-/* PATCH BAY — reset, document, and the mobile-native document rules. */
+/* AURORA — reset, the mesh, and the mobile-native document rules. */
 
 *,
 *::before,
@@ -9,11 +9,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* clip, not hidden: forbids the accidental horizontal scrollbar while
-     leaving position: sticky working inside the page. */
   overflow-x: clip;
-  /* Kill rubber-band / pull-to-refresh. Chrome honours it on body, Safari on
-     html — so both are set. */
   overscroll-behavior-y: none;
 }
 
@@ -21,7 +17,7 @@ body {
   margin: 0;
   min-height: 100svh;
   overscroll-behavior-y: none;
-  background-color: var(--bg);
+  background-color: var(--canvas);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--t-body);
@@ -29,25 +25,55 @@ body {
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  /* This product shows IP addresses, ports and hashes: 0 vs O is a correctness
-     issue, and columns of digits must align. */
+  /* Machine values must align and never confuse 0 with O. */
   font-variant-numeric: tabular-nums slashed-zero;
 }
 
-/* Grain — dithers the flat graphite so it does not read as a synthetic fill.
-   If you can see it, it is too strong. Zero network requests. */
+/*
+ * The aurora.
+ *
+ * Four soft colour fields, fixed to the viewport so the glass above always has
+ * something to refract and the whole app feels like one lit space rather than
+ * a stack of panels. It drifts slowly — slow enough that you notice it only if
+ * you look, which is the point.
+ */
 body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--mesh-alpha);
+  background:
+    radial-gradient(38rem 32rem at 12% 8%, var(--mesh-1), transparent 65%),
+    radial-gradient(34rem 30rem at 88% 4%, var(--mesh-2), transparent 62%),
+    radial-gradient(40rem 34rem at 78% 82%, var(--mesh-3), transparent 66%),
+    radial-gradient(36rem 32rem at 18% 92%, var(--mesh-4), transparent 64%);
+  filter: blur(28px) saturate(125%);
+  animation: drift 34s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -1.5%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-1.5%, 2%, 0) scale(1.03);
+  }
+}
+
+/* A whisper of grain, so the large gradients do not band on cheap panels. */
+body::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.038;
-  background-size: 220px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-:root[data-theme="light"] body::before {
-  opacity: 0.026;
+  opacity: 0.035;
+  background-size: 200px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 #root {
@@ -56,14 +82,17 @@ body::before {
   min-height: 100svh;
 }
 
+/* Headings are the display voice — a real sans, tight and confident. Never
+   monospace: that is what made the last attempt read as a terminal. */
 h1,
 h2,
 h3,
 h4 {
   margin: 0;
-  font-family: var(--font-mono);
-  font-weight: 500; /* weights cap at 500 — hierarchy is size, colour, space */
-  letter-spacing: -0.01em;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
   color: var(--text);
 }
 
@@ -92,7 +121,6 @@ button {
   cursor: pointer;
 }
 
-/* Chrome must not select-on-long-press or flash the grey iOS box. */
 button,
 a,
 label,
@@ -105,7 +133,7 @@ label,
   touch-action: manipulation;
 }
 
-/* …but machine data must stay selectable: addresses, keys, log output. */
+/* Machine data stays selectable: addresses, keys, log output. */
 code,
 pre,
 .mono,
@@ -118,16 +146,16 @@ pre,
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-9);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 :focus:not(:focus-visible) {
   outline: none;
 }
 
 ::selection {
-  background: var(--brand-8);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
@@ -135,10 +163,9 @@ pre,
   color: var(--text-faint);
 }
 
-/* Scrollbars: thin, themed, out of the way. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: var(--glass-line-hi) transparent;
 }
 ::-webkit-scrollbar {
   width: 10px;
@@ -148,26 +175,20 @@ pre,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: var(--glass-line-hi);
   border-radius: 99px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-faint);
-  background-clip: content-box;
-}
 
-/* Utility type roles. */
 .mono {
   font-family: var(--font-mono);
+  font-size: 0.95em;
 }
 .micro {
-  font-family: var(--font-mono);
   font-size: var(--t-micro);
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--text-faint);
 }
 .muted {
@@ -179,7 +200,7 @@ pre,
   white-space: nowrap;
 }
 
-/* No transitions during first paint or a theme swap — stops the colour smear. */
+/* No transitions during first paint or a theme swap. */
 .preload *,
 .preload *::before,
 .preload *::after {
@@ -195,5 +216,8 @@ pre,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  body::before {
+    animation: none !important;
   }
 }

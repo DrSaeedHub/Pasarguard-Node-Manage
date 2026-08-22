@@ -66,7 +66,7 @@ export function Dashboard() {
             <div className="fleet__cell">
               <div
                 className="fleet__n"
-                style={{ ["--n" as string]: broken ? "var(--err-9)" : "var(--ok-9)" }}
+                style={{ ["--n" as string]: broken ? "var(--err)" : "var(--ok)" }}
               >
                 {broken || linked}
               </div>

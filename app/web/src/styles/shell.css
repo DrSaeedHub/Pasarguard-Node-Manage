@@ -1,12 +1,9 @@
 /*
- * PATCH BAY — app shell.
+ * AURORA — app shell.
  *
- * Two genuinely different shapes:
- *   < 960px  a native-app shell — fixed top bar, one scrolling region, bottom
- *            tab bar, sheets for decisions and pushed routes for tasks.
- *   >= 960px a 240px navigation rail (the panel list IS the navigation) and a
- *            fluid canvas. No top nav bar with links and a CTA — that shape is
- *            the generated-UI fingerprint.
+ * < 960px  a native-app shell: floating glass top bar, one scrolling region,
+ *          and a floating glass tab bar.
+ * >= 960px a glass navigation rail; the panel list IS the navigation.
  */
 
 /* ═════════════════════════════════════════════════════════ mobile shell ══ */
@@ -18,11 +15,9 @@
   padding-inline: var(--safe-l) var(--safe-r);
 }
 
-/* the single scrolling region — the shell itself never scrolls */
 .shell__scroll {
   min-width: 0;
-  /* clear the tab bar plus the home indicator */
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--s5));
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--s8));
 }
 
 .topbar {
@@ -35,18 +30,17 @@
   min-height: var(--topbar-h);
   padding: var(--s2) var(--s4);
   padding-top: calc(var(--s2) + var(--safe-t));
-  background: color-mix(in oklab, var(--bg) 88%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  backdrop-filter: blur(12px) saturate(140%);
-  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+  backdrop-filter: blur(var(--blur)) saturate(160%);
+  box-shadow: inset 0 -1px 0 var(--glass-line);
 }
 .topbar__title {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-mono);
   font-size: var(--t-name);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -55,38 +49,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   margin-inline-start: -8px;
   border-radius: var(--r-ctl);
   color: var(--text-2);
   flex: none;
 }
 .topbar__back:active {
-  background: var(--surface-2);
+  background: var(--glass-lo);
 }
 [dir="rtl"] .topbar__back svg {
   transform: scaleX(-1);
 }
 
-/* bottom tab bar — 3 destinations, the native-app signal */
+/* the tab bar floats: an island of glass, not a bar welded to the edge */
 .tabbar {
   position: fixed;
-  inset-inline: 0;
-  bottom: 0;
+  inset-inline: var(--s3);
+  bottom: calc(var(--safe-b) + var(--s3));
   z-index: 40;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  /* Height = content + safe area. Padding, not `bottom: env()` — that would
-     leave a transparent gap showing content behind the home bar. */
   min-height: var(--tabbar-h);
-  padding-bottom: var(--safe-b);
-  padding-inline: var(--safe-l) var(--safe-r);
-  background: color-mix(in oklab, var(--bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
-  border-top: 1px solid var(--border-subtle);
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--glass-hi);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  box-shadow: var(--edge), var(--sheen), var(--drop-lg);
 }
 .tab {
   position: relative;
@@ -96,34 +88,26 @@
   justify-content: center;
   gap: 3px;
   min-height: 48px;
-  padding: 6px 4px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  border-radius: 16px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--text-faint);
-  transition: color var(--d-fast) ease;
+  transition:
+    color var(--d-fast) ease,
+    background-color var(--d-fast) ease;
 }
 .tab:active {
-  opacity: 0.55;
+  transform: scale(0.94);
 }
 .tab[aria-current="page"] {
-  color: var(--text);
-}
-/* active marked by a bar ABOVE the icon — chroma stays reserved, and the bar
-   is a second signal so it is not colour-only */
-.tab[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 26px;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--brand-9);
+  color: var(--accent-ink);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: var(--glow);
 }
 .tab svg {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
 }
 
 /* ════════════════════════════════════════════════════════ desktop shell ══ */
@@ -138,10 +122,13 @@
     grid-template-columns: var(--rail-w) minmax(0, 1fr);
     height: 100svh;
     overflow: hidden;
+    padding: var(--s3);
+    gap: var(--s3);
   }
   .shell__scroll {
     overflow-y: auto;
     padding-bottom: 0;
+    border-radius: var(--r-card);
   }
   .topbar,
   .tabbar {
@@ -152,14 +139,24 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: var(--canvas);
-    border-inline-end: 1px solid var(--border-subtle);
+    border-radius: var(--r-card);
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+    backdrop-filter: blur(var(--blur)) saturate(150%);
+    box-shadow: var(--edge), var(--sheen), var(--drop);
   }
   .rail__brand {
     display: flex;
     align-items: center;
     gap: var(--s3);
     padding: var(--s5) var(--s4) var(--s4);
+  }
+  .rail__wordmark {
+    font-size: var(--t-name);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1.2;
   }
   .rail__nav {
     flex: 1;
@@ -179,10 +176,11 @@
     align-items: center;
     gap: var(--s2);
     width: 100%;
-    padding: 7px var(--s3) 7px calc(var(--s3) + 2px);
+    padding: 10px var(--s3) 10px var(--s4);
+    margin-bottom: 2px;
     border-radius: var(--r-ctl);
-    font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--t-small);
+    font-weight: 500;
     color: var(--text-muted);
     text-align: start;
     transition:
@@ -190,16 +188,18 @@
       color var(--d-fast) ease;
   }
   .rail__item:hover {
-    background: var(--surface-1);
+    background: var(--glass-lo);
     color: var(--text-2);
   }
   .rail__item.on {
-    background: var(--surface-2);
+    background: var(--accent-soft);
     color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
   }
   .rail__item .rail-signal {
-    inset-block: 6px;
-    border-radius: 2px;
+    inset-block: 9px;
+    inset-inline-start: 6px;
+    border-radius: 3px;
   }
   .rail__item .n {
     flex: 1;
@@ -209,20 +209,35 @@
     white-space: nowrap;
   }
   .rail__count {
-    font-size: 11px;
+    font-size: var(--t-micro);
+    font-weight: 600;
     color: var(--text-faint);
+  }
+  .rail__empty {
+    padding: var(--s2) var(--s3);
   }
   .rail__foot {
     padding: var(--s2);
-    border-top: 1px solid var(--border-subtle);
+    box-shadow: inset 0 1px 0 var(--glass-line);
   }
   .rail__user {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--s2);
     padding: var(--s2) var(--s3);
-    font-size: 12px;
+    font-size: var(--t-small);
     color: var(--text-muted);
+  }
+  .rail__user .n {
+    flex: 1;
+    min-width: 0;
+    font-weight: 500;
+  }
+  .rail__foot .verpill {
+    width: 100%;
+    margin-top: var(--s2);
+    justify-content: center;
   }
 }
 
@@ -249,20 +264,19 @@
   margin-bottom: var(--s5);
 }
 .page__title {
-  font-family: var(--font-mono);
-  font-size: 1.375rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  font-size: var(--t-page);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
   color: var(--text);
 }
 @media (min-width: 960px) {
   .page__title {
-    font-size: var(--t-page);
+    font-size: var(--t-hero);
   }
 }
 .page__sub {
-  margin-top: 6px;
+  margin-top: 7px;
   font-size: var(--t-small);
   color: var(--text-muted);
   max-width: 60ch;
@@ -284,13 +298,13 @@
   display: flex;
   align-items: baseline;
   gap: var(--s2);
-  font-family: var(--font-mono);
   font-size: var(--t-section);
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 .section__n {
-  font-size: 12px;
+  font-size: var(--t-small);
+  font-weight: 500;
   color: var(--text-faint);
 }
 
@@ -300,36 +314,37 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--r-ctl);
   color: var(--text-muted);
   transition:
     color var(--d-fast) ease,
-    background-color var(--d-fast) ease;
+    background-color var(--d-fast) ease,
+    transform var(--d-press) var(--ease-out-quart);
 }
 @media (hover: hover) and (pointer: fine) {
   .icon-btn:hover {
     color: var(--text);
-    background: var(--surface-2);
+    background: var(--glass-lo);
   }
 }
 .icon-btn:active {
-  background: var(--surface-3);
+  transform: scale(0.92);
 }
 
 .verpill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--r-ctl);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: var(--t-micro);
+  font-weight: 600;
   color: var(--text-muted);
-  background: var(--surface-1);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  background: var(--glass-lo);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
   transition:
     color var(--d-fast) ease,
     box-shadow var(--d-fast) ease;
@@ -337,45 +352,18 @@
 @media (hover: hover) and (pointer: fine) {
   .verpill:hover {
     color: var(--text);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    box-shadow: inset 0 0 0 1px var(--glass-line-hi);
   }
 }
 .verpill--new {
-  color: var(--brand-11);
-  background: var(--brand-3);
-  box-shadow: inset 0 0 0 1px var(--brand-8);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .verpill__dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--brand-9);
-}
-
-/* rail extras */
-@media (min-width: 960px) {
-  .rail__wordmark {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    color: var(--text);
-    line-height: 1.2;
-  }
-  .rail__empty {
-    padding: var(--s2) var(--s3);
-  }
-  .rail__user {
-    justify-content: space-between;
-  }
-  .rail__user .n {
-    flex: 1;
-    min-width: 0;
-    font-family: var(--font-mono);
-  }
-  .rail__foot .verpill {
-    width: 100%;
-    margin-top: var(--s2);
-    justify-content: center;
-  }
+  background: var(--accent);
+  box-shadow: 0 0 8px 0 var(--accent);
 }

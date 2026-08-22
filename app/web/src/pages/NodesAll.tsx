@@ -131,7 +131,7 @@ export function NodesAll() {
               <div className="micro">nodes</div>
             </div>
             <div className="fleet__cell">
-              <div className="fleet__n" style={{ ["--n" as string]: "var(--ok-9)" }}>
+              <div className="fleet__n" style={{ ["--n" as string]: "var(--ok)" }}>
                 {up}
               </div>
               <div className="micro">connected</div>
@@ -139,7 +139,7 @@ export function NodesAll() {
             <div className="fleet__cell">
               <div
                 className="fleet__n"
-                style={{ ["--n" as string]: bad ? "var(--err-9)" : "var(--text-faint)" }}
+                style={{ ["--n" as string]: bad ? "var(--err)" : "var(--text-faint)" }}
               >
                 {bad}
               </div>

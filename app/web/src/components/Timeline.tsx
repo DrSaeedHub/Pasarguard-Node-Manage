@@ -133,7 +133,7 @@ export function Timeline({
                   <div className="flow__note">{notes.join("  ·  ")}</div>
                 )}
                 {st === "error" && failMsg && (
-                  <div className="flow__note" style={{ color: "var(--err-11)" }}>
+                  <div className="flow__note" style={{ color: "var(--err)" }}>
                     {failMsg}
                   </div>
                 )}
