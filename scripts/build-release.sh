@@ -78,8 +78,11 @@ printf '%s\n' "$VERSION" > "$TREE/VERSION"
 # of the same name would nest it as app/app.
 cp -a "$ROOT/app" "$TREE/app"
 cp -a "$ROOT/requirements.txt" "$TREE/requirements.txt"
-# The frontend build is kept; everything else under web/ is a dev-time artefact.
-rm -rf "$TREE/app/web/node_modules" "$TREE/app/web/.vite" "$TREE/app/web/.tmp"
+# Only the frontend *build* ships. The TypeScript sources, node_modules and the
+# build config are dev-time artefacts the server never reads — and shipping
+# app/web/src would put a second, unused copy of the vendored fonts in the
+# tarball. The sources live in git; the release carries what runs.
+find "$TREE/app/web" -mindepth 1 -maxdepth 1 ! -name dist -exec rm -rf {} + 2>/dev/null || true
 find "$TREE/app" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 find "$TREE/app" -name '*.pyc' -delete 2>/dev/null || true
 find "$TREE/app" -name '*.tsbuildinfo' -delete 2>/dev/null || true

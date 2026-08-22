@@ -1,29 +1,36 @@
 import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { ApiError, api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { useIsDesktop } from "../lib/media";
 import { useToast } from "../lib/toast";
-import { useUpdate } from "../lib/update";
 import type { ManagerUser, PanelAddress, SystemInfo } from "../lib/types";
-
-type Tab = "account" | "accounts" | "address" | "updates" | "system";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "account", label: "Account" },
-  { id: "accounts", label: "Accounts" },
-  { id: "address", label: "Address" },
-  { id: "updates", label: "Updates" },
-  { id: "system", label: "System" },
-];
+import { useUpdate } from "../lib/update";
+import { Sheet } from "../ui/Sheet";
+import { IconChevron, IconDownload, IconPlus, IconRefresh, IconTrash } from "../ui/Icon";
+import { Pill } from "../ui/Status";
 
 /**
- * Everything about the installation rather than about the panels it manages.
+ * Everything about this installation.
  *
- * The sections are ordered by how often they are needed, and the two that can
- * lock an operator out of the panel — the address and an update — say what they
- * will do before they do it.
+ * Desktop is a sticky index plus one long document — tabs hide state, and an
+ * operator checking a configuration wants to scan all of it at once. Mobile is
+ * a drill-down: a list of sections, each pushed as its own screen, which is the
+ * shape every native settings app uses.
  */
+
+const SECTIONS = [
+  { id: "account", label: "Account", blurb: "Your username and password." },
+  { id: "accounts", label: "Accounts", blurb: "Who else can sign in." },
+  { id: "address", label: "Address", blurb: "The port and secret path the panel is served on." },
+  { id: "updates", label: "Updates", blurb: "Version, release checks, and installing them." },
+  { id: "system", label: "System", blurb: "Paths, database and service state." },
+] as const;
+
 export function Settings() {
-  const [tab, setTab] = useState<Tab>("account");
+  const desktop = useIsDesktop();
+  const { section } = useParams();
+  const navigate = useNavigate();
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const toast = useToast();
 
@@ -31,7 +38,7 @@ export function Settings() {
     try {
       setInfo(await api.systemInfo());
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "Could not read the system settings");
+      toast.push("err", err instanceof ApiError ? err.message : "Could not read the settings");
     }
   };
 
@@ -40,133 +47,212 @@ export function Settings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* ── mobile: the index ─────────────────────────────────────────────────── */
+  if (!desktop && !section) {
+    return (
+      <div className="page">
+        <div className="page__head">
+          <div>
+            <h1 className="page__title">Settings</h1>
+          </div>
+        </div>
+        <div className="mlist">
+          {SECTIONS.map((s) => (
+            <button key={s.id} className="mlist__i" onClick={() => navigate(`/settings/${s.id}`)}>
+              <span className="mlist__t">
+                {s.label}
+                <span className="mlist__d" style={{ display: "block" }}>
+                  {s.blurb}
+                </span>
+              </span>
+              <span className="mlist__c">
+                <IconChevron size={16} />
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="danger">
+          <SignOutRow />
+        </div>
+      </div>
+    );
+  }
+
+  /* ── mobile: one section ───────────────────────────────────────────────── */
+  if (!desktop && section) {
+    const meta = SECTIONS.find((s) => s.id === section);
+    return (
+      <div className="page">
+        <div className="page__head">
+          <div>
+            <h1 className="page__title">{meta?.label ?? "Settings"}</h1>
+            {meta && <p className="page__sub">{meta.blurb}</p>}
+          </div>
+        </div>
+        <SectionBody id={section} info={info} onSaved={load} />
+      </div>
+    );
+  }
+
+  /* ── desktop: index + document ─────────────────────────────────────────── */
   return (
-    <div className="container">
-      <div className="page-head">
+    <div className="page">
+      <div className="page__head">
         <div>
-          <div className="eyebrow">This installation</div>
-          <h1>Settings</h1>
-          <p>The accounts that can sign in, where the panel is served, and how it updates.</p>
+          <h1 className="page__title">Settings</h1>
+          <p className="page__sub">The accounts, the address, and how this panel updates.</p>
         </div>
       </div>
 
-      <div className="seg settings-tabs">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <div className="set">
+        <nav className="set__index">
+          {SECTIONS.map((s) => (
+            <a key={s.id} className="set__link" href={`#s-${s.id}`}>
+              {s.label}
+            </a>
+          ))}
+          <SignOutRow />
+        </nav>
 
-      {tab === "account" && <AccountSection />}
-      {tab === "accounts" && <AccountsSection />}
-      {tab === "address" && <AddressSection info={info} onSaved={load} />}
-      {tab === "updates" && <UpdatesSection info={info} onSaved={load} />}
-      {tab === "system" && <SystemSection info={info} onRefresh={load} />}
+        <div className="set__doc">
+          {SECTIONS.map((s) => (
+            <section key={s.id} id={`s-${s.id}`} className="set__sec">
+              <div className="set__sech">
+                <div className="set__sect">{s.label}</div>
+                <div className="set__secs">{s.blurb}</div>
+              </div>
+              <SectionBody id={s.id} info={info} onSaved={load} />
+            </section>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
-/* -------------------------------------------------------------- account -- */
+function SignOutRow() {
+  const { logout } = useAuth();
+  return (
+    <button className="btn btn--sm btn--ghost" onClick={logout} style={{ justifyContent: "start" }}>
+      Sign out
+    </button>
+  );
+}
+
+function SectionBody({
+  id,
+  info,
+  onSaved,
+}: {
+  id: string;
+  info: SystemInfo | null;
+  onSaved: () => void;
+}) {
+  if (id === "account") return <AccountSection />;
+  if (id === "accounts") return <AccountsSection />;
+  if (id === "address") return <AddressSection info={info} onSaved={onSaved} />;
+  if (id === "updates") return <UpdatesSection info={info} onSaved={onSaved} />;
+  if (id === "system") return <SystemSection info={info} onRefresh={onSaved} />;
+  return null;
+}
+
+/* ═════════════════════════════════════════════════════════════════ account ══ */
 
 function AccountSection() {
   const { user, adopt } = useAuth();
   const toast = useToast();
-
   const [username, setUsername] = useState(user ?? "");
-  const [usernamePassword, setUsernamePassword] = useState("");
+  const [namePw, setNamePw] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [conf, setConf] = useState("");
+  const [savingPw, setSavingPw] = useState(false);
 
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [savingPassword, setSavingPassword] = useState(false);
-
-  const saveUsername = async (e: React.FormEvent) => {
+  const saveName = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingName(true);
     try {
-      adopt(await api.changeUsername(username.trim(), usernamePassword));
-      setUsernamePassword("");
-      toast.push("ok", "Your username was changed");
+      adopt(await api.changeUsername(username.trim(), namePw));
+      setNamePw("");
+      toast.push("ok", "Username changed");
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The change was refused");
+      toast.push("err", err instanceof ApiError ? err.message : "Refused");
     } finally {
       setSavingName(false);
     }
   };
 
-  const savePassword = async (e: React.FormEvent) => {
+  const savePw = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword !== confirmPassword) {
+    if (next !== conf) {
       toast.push("err", "The two new passwords do not match");
       return;
     }
-    setSavingPassword(true);
+    setSavingPw(true);
     try {
-      adopt(await api.changePassword(currentPassword, newPassword));
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      toast.push("ok", "Your password was changed");
+      adopt(await api.changePassword(cur, next));
+      setCur("");
+      setNext("");
+      setConf("");
+      toast.push("ok", "Password changed");
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The change was refused");
+      toast.push("err", err instanceof ApiError ? err.message : "Refused");
     } finally {
-      setSavingPassword(false);
+      setSavingPw(false);
     }
   };
 
   return (
-    <div className="settings-grid">
-      <form className="card setting" onSubmit={saveUsername}>
-        <h2>Username</h2>
-        <p className="lede">The name you sign in with. Your session follows the change.</p>
+    <div className="set__split">
+      <form className="card set__card" onSubmit={saveName}>
         <div className="field">
-          <label htmlFor="s-username">Username</label>
+          <label htmlFor="s-user">Username</label>
           <input
-            id="s-username"
-            className="input"
+            id="s-user"
+            className="input mono"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="username"
             minLength={3}
             required
-            autoComplete="username"
           />
         </div>
         <div className="field">
-          <label htmlFor="s-username-pw">Current password</label>
+          <label htmlFor="s-userpw">Current password</label>
           <input
-            id="s-username-pw"
+            id="s-userpw"
             className="input"
             type="password"
-            value={usernamePassword}
-            onChange={(e) => setUsernamePassword(e.target.value)}
-            required
+            value={namePw}
+            onChange={(e) => setNamePw(e.target.value)}
             autoComplete="current-password"
+            required
           />
           <div className="hint">
-            Asked for even though you are signed in: a token left behind on a shared machine should
-            not be enough to take the account over.
+            Asked for even though you are signed in: a token left on a shared machine should not be
+            enough to take the account over.
           </div>
         </div>
         <button className="btn btn--primary" disabled={savingName}>
-          {savingName ? <span className="spinner" /> : null} Change username
+          {savingName && <span className="spin" />} Change username
         </button>
       </form>
 
-      <form className="card setting" onSubmit={savePassword}>
-        <h2>Password</h2>
-        <p className="lede">Six characters is the minimum; twelve or more is worth the trouble.</p>
+      <form className="card set__card" onSubmit={savePw}>
         <div className="field">
-          <label htmlFor="s-current">Current password</label>
+          <label htmlFor="s-cur">Current password</label>
           <input
-            id="s-current"
+            id="s-cur"
             className="input"
             type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
+            value={cur}
+            onChange={(e) => setCur(e.target.value)}
             autoComplete="current-password"
+            required
           />
         </div>
         <div className="field">
@@ -175,177 +261,124 @@ function AccountSection() {
             id="s-new"
             className="input"
             type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            autoComplete="new-password"
             minLength={6}
             required
-            autoComplete="new-password"
           />
         </div>
         <div className="field">
-          <label htmlFor="s-confirm">Confirm new password</label>
+          <label htmlFor="s-conf">Confirm</label>
           <input
-            id="s-confirm"
+            id="s-conf"
             className="input"
             type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            value={conf}
+            onChange={(e) => setConf(e.target.value)}
+            autoComplete="new-password"
             minLength={6}
             required
-            autoComplete="new-password"
           />
         </div>
-        <button className="btn btn--primary" disabled={savingPassword}>
-          {savingPassword ? <span className="spinner" /> : null} Change password
+        <button className="btn btn--primary" disabled={savingPw}>
+          {savingPw && <span className="spin" />} Change password
         </button>
       </form>
     </div>
   );
 }
 
-/* ------------------------------------------------------------- accounts -- */
+/* ════════════════════════════════════════════════════════════════ accounts ══ */
 
 function AccountsSection() {
   const toast = useToast();
   const [users, setUsers] = useState<ManagerUser[] | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<ManagerUser | null>(null);
 
   const load = async () => {
     try {
       setUsers(await api.listUsers());
-    } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "Could not load the accounts");
+    } catch {
       setUsers([]);
     }
   };
-
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  const remove = async (u: ManagerUser) => {
+    if (!window.confirm(`Delete ${u.username}? Any panels they added are handed to you.`)) return;
     try {
-      await api.createUser(username.trim(), password);
-      setUsername("");
-      setPassword("");
-      toast.push("ok", "The account was created");
-      await load();
-    } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The account was not created");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async (user: ManagerUser) => {
-    if (
-      !window.confirm(
-        `Delete ${user.username}? Any panels they added are handed to you — nothing stops running.`,
-      )
-    ) {
-      return;
-    }
-    try {
-      const result = await api.deleteUser(user.id);
+      const r = await api.deleteUser(u.id);
       toast.push(
         "ok",
-        result.panels_transferred
-          ? `${user.username} was removed; ${result.panels_transferred} panel(s) moved to you`
-          : `${user.username} was removed`,
+        r.panels_transferred
+          ? `${u.username} removed · ${r.panels_transferred} panel(s) moved to you`
+          : `${u.username} removed`,
       );
-      await load();
+      void load();
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The account was not removed");
+      toast.push("err", err instanceof ApiError ? err.message : "Could not remove");
     }
   };
 
   return (
-    <div className="settings-grid">
-      <div className="card setting">
-        <h2>Who can sign in</h2>
-        <p className="lede">
-          Every account here is equal. Anyone who can sign in can reach every panel's admin
-          credentials, so adding one is the same decision as sharing the password.
-        </p>
-        {users === null ? (
-          <div className="center-load">
-            <span className="spinner" /> Loading…
-          </div>
-        ) : (
-          <div className="user-list">
-            {users.map((u) => (
-              <div key={u.id} className="user-row">
-                <div>
-                  <div className="user-row__name">
-                    {u.username}
-                    {u.is_self && <span className="tag tag--accent">you</span>}
-                  </div>
-                  <div className="user-row__meta mono">
-                    added {new Date(u.created_at).toLocaleDateString()}
-                  </div>
-                </div>
-                <div className="user-row__side">
-                  {!u.is_self && (
-                    <>
-                      <button className="btn btn--sm btn--ghost" onClick={() => setResetting(u)}>
-                        Reset password
-                      </button>
-                      <button className="btn btn--sm btn--danger" onClick={() => void remove(u)}>
-                        Delete
-                      </button>
-                    </>
-                  )}
-                </div>
+    <div className="card set__card">
+      <p className="hint" style={{ marginTop: 0, marginBottom: "var(--s3)" }}>
+        Everyone here is equal — anyone who can sign in can reach every panel's admin credentials.
+        Adding an account is the same decision as sharing the password.
+      </p>
+
+      {users === null ? (
+        <div className="loading">
+          <span className="spin" /> loading
+        </div>
+      ) : (
+        users.map((u) => (
+          <div className="user" key={u.id}>
+            <div style={{ minWidth: 0 }}>
+              <div className="user__n">
+                {u.username}
+                {u.is_self && <span className="chip chip--brand">you</span>}
               </div>
-            ))}
+              <div className="user__m">added {new Date(u.created_at).toLocaleDateString()}</div>
+            </div>
+            {!u.is_self && (
+              <div style={{ display: "flex", gap: 6, flex: "none" }}>
+                <button className="btn btn--sm btn--ghost" onClick={() => setResetting(u)}>
+                  Reset
+                </button>
+                <button className="btn btn--sm btn--ghost" onClick={() => void remove(u)}>
+                  <IconTrash size={14} />
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        ))
+      )}
 
-      <form className="card setting" onSubmit={add}>
-        <h2>Add an account</h2>
-        <div className="field">
-          <label htmlFor="n-user">Username</label>
-          <input
-            id="n-user"
-            className="input"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            minLength={3}
-            required
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="n-pass">Password</label>
-          <input
-            id="n-pass"
-            className="input"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
-            required
-            autoComplete="new-password"
-          />
-        </div>
-        <button className="btn btn--primary" disabled={busy}>
-          {busy ? <span className="spinner" /> : null} Create account
-        </button>
-      </form>
+      <button className="btn" style={{ marginTop: "var(--s2)" }} onClick={() => setAdding(true)}>
+        <IconPlus size={14} /> Add account
+      </button>
 
+      {adding && (
+        <AddUserSheet
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            void load();
+          }}
+        />
+      )}
       {resetting && (
-        <ResetPasswordModal
+        <ResetPasswordSheet
           user={resetting}
           onClose={() => setResetting(null)}
           onDone={() => {
             setResetting(null);
-            toast.push("ok", "The password was reset");
+            toast.push("ok", "Password reset");
           }}
         />
       )}
@@ -353,7 +386,76 @@ function AccountsSection() {
   );
 }
 
-function ResetPasswordModal({
+function AddUserSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.createUser(username.trim(), password);
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not create the account");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      title="Add an account"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn--primary" form="add-user" disabled={busy}>
+            {busy && <span className="spin" />} Create
+          </button>
+        </>
+      }
+    >
+      {error && <div className="alert alert--err">{error}</div>}
+      <form id="add-user" onSubmit={submit}>
+        <div className="field">
+          <label htmlFor="nu">Username</label>
+          <input
+            id="nu"
+            className="input mono"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            minLength={3}
+            autoFocus
+            required
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="np">Password</label>
+          <input
+            id="np"
+            className="input"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={6}
+            required
+          />
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function ResetPasswordSheet({
   user,
   onClose,
   onDone,
@@ -374,77 +476,65 @@ function ResetPasswordModal({
       await api.resetUserPassword(user.id, password);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The password was not reset");
-    } finally {
+      setError(err instanceof ApiError ? err.message : "Could not reset");
       setBusy(false);
     }
   };
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <form
-        className="modal"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={submit}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="modal__head">
-          <div>
-            <h3>Reset {user.username}'s password</h3>
-            <p>They are not asked for the old one; you are setting it for them.</p>
-          </div>
-          <button type="button" className="x" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        </div>
-        <div className="modal__body">
-          {error && <div className="alert alert--err">{error}</div>}
-          <div className="field">
-            <label htmlFor="r-pass">New password</label>
-            <input
-              id="r-pass"
-              className="input"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={6}
-              required
-              autoFocus
-              autoComplete="new-password"
-            />
-          </div>
-        </div>
-        <div className="modal__foot">
-          <button type="button" className="btn btn--ghost" onClick={onClose}>
+    <Sheet
+      title={`Reset ${user.username}'s password`}
+      subtitle="They are not asked for the old one; you are setting it for them."
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn--ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn--primary" disabled={busy}>
-            {busy ? <span className="spinner" /> : null} Set password
+          <button className="btn btn--primary" form="reset-pw" disabled={busy}>
+            {busy && <span className="spin" />} Set password
           </button>
+        </>
+      }
+    >
+      {error && <div className="alert alert--err">{error}</div>}
+      <form id="reset-pw" onSubmit={submit}>
+        <div className="field">
+          <label htmlFor="rp">New password</label>
+          <input
+            id="rp"
+            className="input"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            minLength={6}
+            autoFocus
+            required
+          />
         </div>
       </form>
-    </div>
+    </Sheet>
   );
 }
 
-/* -------------------------------------------------------------- address -- */
+/* ═════════════════════════════════════════════════════════════════ address ══ */
 
 function AddressSection({ info, onSaved }: { info: SystemInfo | null; onSaved: () => void }) {
   const toast = useToast();
   const [address, setAddress] = useState<PanelAddress | null>(info?.address ?? null);
-  const [bindHost, setBindHost] = useState(info?.address.bind_host ?? "0.0.0.0");
+  const [host, setHost] = useState(info?.address.bind_host ?? "0.0.0.0");
   const [port, setPort] = useState(String(info?.address.port ?? 8000));
-  const [webPath, setWebPath] = useState(info?.address.web_path ?? "");
+  const [path, setPath] = useState(info?.address.web_path ?? "");
   const [busy, setBusy] = useState(false);
   const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     if (!info) return;
     setAddress(info.address);
-    setBindHost(info.address.bind_host);
+    setHost(info.address.bind_host);
     setPort(String(info.address.port));
-    setWebPath(info.address.web_path);
+    setPath(info.address.web_path);
   }, [info]);
 
   const save = async (e: React.FormEvent) => {
@@ -452,15 +542,15 @@ function AddressSection({ info, onSaved }: { info: SystemInfo | null; onSaved: (
     setBusy(true);
     try {
       const next = await api.setAddress({
-        bind_host: bindHost.trim(),
+        bind_host: host.trim(),
         port: Number(port),
-        web_path: webPath.trim(),
+        web_path: path.trim(),
       });
       setAddress(next);
       onSaved();
-      toast.push("ok", "Saved. Restart the panel to move it.");
+      toast.push("ok", "Saved — restart to move the panel");
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The address was not saved");
+      toast.push("err", err instanceof ApiError ? err.message : "Not saved");
     } finally {
       setBusy(false);
     }
@@ -470,111 +560,105 @@ function AddressSection({ info, onSaved }: { info: SystemInfo | null; onSaved: (
     setRestarting(true);
     try {
       await api.restart();
-      toast.push("ok", "The panel is restarting");
+      toast.push("ok", "Restarting");
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The restart was refused");
+      toast.push("err", err instanceof ApiError ? err.message : "Refused");
       setRestarting(false);
     }
   };
 
-  const futureUrl = address
+  const future = address
     ? `${window.location.protocol}//${window.location.hostname}:${address.port}${address.url_path}`
     : "";
 
   return (
-    <div className="settings-grid">
-      <form className="card setting" onSubmit={save}>
-        <h2>Where the panel is served</h2>
-        <p className="lede">
-          Saved here, not in a file: the service cannot write <span className="mono">/etc</span>, so
-          this is the copy that counts. A change takes effect on the next restart.
-        </p>
-
+    <div className="set__split">
+      <form className="card set__card" onSubmit={save}>
         <div className="field">
-          <label htmlFor="a-port">Port</label>
+          <label htmlFor="ad-port">Port</label>
           <input
-            id="a-port"
+            id="ad-port"
             className="input mono"
-            type="number"
-            min={1}
-            max={65535}
             value={port}
             onChange={(e) => setPort(e.target.value)}
+            inputMode="numeric"
+            pattern="\d*"
             required
           />
           <div className="hint">Checked against what is listening before it is saved.</div>
         </div>
-
         <div className="field">
-          <label htmlFor="a-path">Web path</label>
+          <label htmlFor="ad-path">Web path</label>
           <input
-            id="a-path"
+            id="ad-path"
             className="input mono"
-            value={webPath}
-            onChange={(e) => setWebPath(e.target.value)}
-            placeholder="leave empty to serve at the root"
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            placeholder="empty serves at the root"
             pattern="[A-Za-z0-9._~\-]*"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
           />
           <div className="hint">
             A secret prefix the panel is served under. Everything outside it answers 404, so a scan
-            of this server's root learns nothing. Empty serves the panel at the root.
+            of this server's root learns nothing.
           </div>
         </div>
-
         <div className="field">
-          <label htmlFor="a-bind">Bind address</label>
+          <label htmlFor="ad-bind">Bind address</label>
           <input
-            id="a-bind"
+            id="ad-bind"
             className="input mono"
-            value={bindHost}
-            onChange={(e) => setBindHost(e.target.value)}
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
           />
           <div className="hint">
             <span className="mono">0.0.0.0</span> answers on every interface;{" "}
-            <span className="mono">127.0.0.1</span> only through an SSH tunnel or a reverse proxy.
+            <span className="mono">127.0.0.1</span> only through a tunnel or a reverse proxy.
           </div>
         </div>
-
         <button className="btn btn--primary" disabled={busy}>
-          {busy ? <span className="spinner" /> : null} Save address
+          {busy && <span className="spin" />} Save address
         </button>
       </form>
 
-      <div className="card setting">
-        <h2>Applying it</h2>
+      <div className="card set__card">
         {address?.restart_required ? (
           <>
             <div className="alert alert--warn">
-              A change is saved that this process predates. The panel is still answering on its old
+              A change is saved that this process predates — the panel still answers on its old
               address until it restarts.
             </div>
-            <p className="lede">After the restart the panel will be at:</p>
-            <p className="mono url-callout">{futureUrl}</p>
-            <p className="hint">
-              Open that address once the restart finishes.
-              {info?.env_file_present && (
-                <>
-                  {" "}
-                  If it does not answer, the environment file at{" "}
-                  <span className="mono">{address.env_file}</span> is the way back: edit it, then{" "}
-                  <span className="mono">systemctl restart {info?.service.unit}</span>.
-                </>
-              )}
-            </p>
+            <div className="micro">after the restart</div>
+            <p className="url-callout mono">{future}</p>
+            {info?.env_file_present && (
+              <p className="hint">
+                If it does not answer, <span className="mono">{address.env_file}</span> is the way
+                back: edit it, then restart the service.
+              </p>
+            )}
           </>
         ) : (
-          <p className="lede">
-            The panel is serving on the address above. Nothing is waiting to be applied.
+          <p className="hint" style={{ marginTop: 0 }}>
+            The panel is serving on the address on the left. Nothing is waiting to be applied.
           </p>
         )}
-        <button className="btn btn--danger" onClick={() => void restart()} disabled={restarting}>
-          {restarting ? <span className="spinner" /> : null} Restart the panel
+        <button
+          className="btn btn--danger"
+          onClick={() => void restart()}
+          disabled={restarting}
+          style={{ marginTop: "var(--s3)" }}
+        >
+          {restarting && <span className="spin" />} Restart the panel
         </button>
         {!info?.service.managed && (
           <p className="hint hint--err">
-            This panel is not running under systemd, so it cannot restart itself. Restart it the way
-            you started it.
+            Not running under systemd, so it cannot restart itself.
           </p>
         )}
       </div>
@@ -582,56 +666,53 @@ function AddressSection({ info, onSaved }: { info: SystemInfo | null; onSaved: (
   );
 }
 
-/* -------------------------------------------------------------- updates -- */
+/* ═════════════════════════════════════════════════════════════════ updates ══ */
 
 function UpdatesSection({ info, onSaved }: { info: SystemInfo | null; onSaved: () => void }) {
   const { status, check, isChecking, open, adopt } = useUpdate();
   const toast = useToast();
   const [enabled, setEnabled] = useState(info?.update_check_enabled ?? true);
-  const [interval, setIntervalHours] = useState(String(info?.update_check_interval_hours ?? 6));
+  const [hours, setHours] = useState(String(info?.update_check_interval_hours ?? 6));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!info) return;
     setEnabled(info.update_check_enabled);
-    setIntervalHours(String(info.update_check_interval_hours));
+    setHours(String(info.update_check_interval_hours));
   }, [info]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      adopt(await api.setUpdatePreferences(enabled, Number(interval)));
+      adopt(await api.setUpdatePreferences(enabled, Number(hours)));
       onSaved();
-      toast.push("ok", "Update checking saved");
+      toast.push("ok", "Saved");
     } catch (err) {
-      toast.push("err", err instanceof ApiError ? err.message : "The preferences were not saved");
+      toast.push("err", err instanceof ApiError ? err.message : "Not saved");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="settings-grid">
-      <div className="card setting">
-        <h2>Version</h2>
+    <div className="set__split">
+      <div className="card set__card">
         <div className="kv">
-          <div className="k">running</div>
-          <div className="v">{status?.current_version ?? info?.version ?? "—"}</div>
-          <div className="k">latest</div>
-          <div className="v">{status?.latest.version || "not known yet"}</div>
-          <div className="k">source</div>
-          <div className="v">{status?.source ?? info?.release_source ?? "—"}</div>
-          <div className="k">checked</div>
-          <div className="v">
+          <span className="k">running</span>
+          <span className="v">{status?.current_version ?? info?.version ?? "—"}</span>
+          <span className="k">latest</span>
+          <span className="v">{status?.latest.version || "not known yet"}</span>
+          <span className="k">source</span>
+          <span className="v">{status?.source ?? info?.release_source ?? "—"}</span>
+          <span className="k">checked</span>
+          <span className="v">
             {status?.checked_at ? new Date(status.checked_at).toLocaleString() : "never"}
-          </div>
+          </span>
         </div>
 
         {status?.update_available ? (
-          <div className="alert alert--info">
-            Version {status.latest.version} has been published.
-          </div>
+          <div className="alert alert--info">Version {status.latest.version} is available.</div>
         ) : status?.note ? (
           <p className="hint">{status.note}</p>
         ) : null}
@@ -641,116 +722,111 @@ function UpdatesSection({ info, onSaved }: { info: SystemInfo | null; onSaved: (
         )}
 
         <div className="setting__actions">
-          <button className="btn btn--ghost" onClick={() => void check()} disabled={isChecking}>
-            {isChecking ? <span className="spinner" /> : null} Check now
+          <button className="btn" onClick={() => void check()} disabled={isChecking}>
+            {isChecking ? <span className="spin" /> : <IconRefresh size={14} />} Check now
           </button>
           <button className="btn btn--primary" onClick={open}>
-            {status?.update_available ? `Install ${status.latest.version}` : "Update panel"}
+            <IconDownload size={14} />
+            {status?.update_available ? `Install ${status.latest.version}` : "Update"}
           </button>
         </div>
       </div>
 
-      <form className="card setting" onSubmit={save}>
-        <h2>Automatic checking</h2>
-        <p className="lede">
-          Turning this off leaves the button; what stops is the panel reaching out by itself, which
-          is what a server with no outbound access wants.
-        </p>
-        <label className="check">
+      <form className="card set__card" onSubmit={save}>
+        <label className="checkrow">
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
-          <span>Check the release host on a schedule</span>
+          <span>
+            <span className="t">Check on a schedule</span>
+            <span className="s">
+              Turning this off leaves the button; what stops is the panel reaching out by itself.
+            </span>
+          </span>
         </label>
-        <div className="field" style={{ marginTop: 16 }}>
-          <label htmlFor="u-interval">How often (hours)</label>
+        <div className="field" style={{ marginTop: "var(--s3)" }}>
+          <label htmlFor="u-h">How often (hours)</label>
           <input
-            id="u-interval"
+            id="u-h"
             className="input mono"
-            type="number"
-            min={1}
-            max={168}
-            value={interval}
-            onChange={(e) => setIntervalHours(e.target.value)}
+            value={hours}
+            onChange={(e) => setHours(e.target.value)}
+            inputMode="numeric"
+            pattern="\d*"
             disabled={!enabled}
             required
           />
         </div>
         <button className="btn btn--primary" disabled={busy}>
-          {busy ? <span className="spinner" /> : null} Save
+          {busy && <span className="spin" />} Save
         </button>
       </form>
     </div>
   );
 }
 
-/* --------------------------------------------------------------- system -- */
+/* ══════════════════════════════════════════════════════════════════ system ══ */
 
 function SystemSection({ info, onRefresh }: { info: SystemInfo | null; onRefresh: () => void }) {
   if (!info) {
     return (
-      <div className="center-load">
-        <span className="spinner" /> Loading…
+      <div className="loading">
+        <span className="spin" /> loading
       </div>
     );
   }
-
-  const service = info.service;
+  const s = info.service;
   return (
-    <div className="settings-grid">
-      <div className="card setting">
-        <h2>This installation</h2>
+    <div className="set__split">
+      <div className="card set__card">
         <div className="kv">
-          <div className="k">version</div>
-          <div className="v">{info.version}</div>
-          <div className="k">python</div>
-          <div className="v">{info.python_version}</div>
-          <div className="k">host</div>
-          <div className="v">{info.platform}</div>
-          <div className="k">app root</div>
-          <div className="v">{info.app_root}</div>
-          <div className="k">data</div>
-          <div className="v">{info.data_dir}</div>
+          <span className="k">version</span>
+          <span className="v">{info.version}</span>
+          <span className="k">python</span>
+          <span className="v">{info.python_version}</span>
+          <span className="k">host</span>
+          <span className="v">{info.platform}</span>
+          <span className="k">app</span>
+          <span className="v">{info.app_root}</span>
+          <span className="k">data</span>
+          <span className="v">{info.data_dir}</span>
           {info.env_file_present && (
             <>
-              <div className="k">env file</div>
-              <div className="v">{info.env_file}</div>
+              <span className="k">env</span>
+              <span className="v">{info.env_file}</span>
             </>
           )}
-          <div className="k">database</div>
-          <div className="v">{info.database}</div>
+          <span className="k">database</span>
+          <span className="v">{info.database}</span>
         </div>
-        <button className="btn btn--ghost" onClick={onRefresh}>
-          Refresh
+        <button className="btn btn--sm" onClick={onRefresh}>
+          <IconRefresh size={14} /> Refresh
         </button>
       </div>
 
-      <div className="card setting">
-        <h2>Service</h2>
-        {service.managed ? (
+      <div className="card set__card">
+        {s.managed ? (
           <div className="kv">
-            <div className="k">unit</div>
-            <div className="v">{service.unit}</div>
-            <div className="k">state</div>
-            <div className="v">
-              <span className={`status status--${service.active === "active" ? "ok" : "err"}`}>
-                <span className="dot" /> {service.active} ({service.sub})
-              </span>
-            </div>
-            <div className="k">since</div>
-            <div className="v">{service.since || "—"}</div>
+            <span className="k">unit</span>
+            <span className="v">{s.unit}</span>
+            <span className="k">state</span>
+            <span className="v">
+              <Pill kind={s.active === "active" ? "ok" : "err"} label={`${s.active} ${s.sub}`} />
+            </span>
+            <span className="k">since</span>
+            <span className="v">{s.since || "—"}</span>
           </div>
         ) : (
-          <p className="lede">
-            Not running under systemd. This is a development run, or a container — updating and
-            restarting from the browser are both unavailable.
+          <p className="hint" style={{ marginTop: 0 }}>
+            Not running under systemd — a development run or a container. Updating and restarting
+            from the browser are both unavailable.
           </p>
         )}
         <p className="hint">
-          From a shell on this server, <span className="mono">pgm</span> does everything this page
-          does and works when the panel does not answer: <span className="mono">pgm status</span>,{" "}
+          From a shell, <span className="mono">pgm</span> does everything this page does and works
+          when the panel does not answer: <span className="mono">pgm status</span>,{" "}
           <span className="mono">pgm password</span>, <span className="mono">pgm update</span>.
         </p>
       </div>

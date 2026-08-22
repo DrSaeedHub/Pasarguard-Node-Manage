@@ -1,0 +1,284 @@
+/*
+ * PATCH BAY — design tokens. See docs/DESIGN.md.
+ *
+ * Nothing in this product may use a colour literal that is not defined here.
+ *
+ * Values are shipped as hex (universally supported) from a ramp authored in
+ * OKLCH, so lightness steps are perceptually even and no status shouts louder
+ * than another. Derived shades use color-mix(in oklab) rather than being stored.
+ *
+ * Chassis: warm graphite / bone, anchor hue 75 — never cool blue-grey, which is
+ * the uniform of every other panel in this category. Chroma is reserved for
+ * machine state and for the operator's own pointer.
+ */
+
+/* ── fonts ─────────────────────────────────────────────────────────────────
+ * Vendored latin-subset variable files (52KB total). This panel runs on servers
+ * with no outbound access; a webfont request that hangs would delay first paint
+ * on exactly the page an operator opens when something is wrong.
+ * Source: @fontsource-variable/geist + geist-mono (SIL OFL 1.1).
+ */
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/geist-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+:root {
+  /* ── type ─────────────────────────────────────────────────────────────── */
+  --font-ui: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  --t-page: 1.625rem;
+  --t-section: 0.9375rem;
+  --t-name: 0.875rem;
+  --t-data: 0.8125rem;
+  --t-body: 0.875rem;
+  --t-small: 0.8125rem;
+  --t-micro: 0.625rem;
+  --t-log: 0.78125rem;
+
+  /* ── space (4px base) ─────────────────────────────────────────────────── */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+
+  /* ── shape ────────────────────────────────────────────────────────────── */
+  --r-chip: 3px;
+  --r-ctl: 6px;
+  --r-card: 10px;
+  --r-sheet: 14px;
+  --chamfer: 14px;
+
+  /* ── layout ───────────────────────────────────────────────────────────── */
+  --rail-w: 240px;
+  --canvas-max: 1440px;
+  --tabbar-h: 56px;
+  --topbar-h: 52px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  /* ── motion ───────────────────────────────────────────────────────────── */
+  --ease-out-quart: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quart: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --d-press: 100ms;
+  --d-fast: 150ms;
+  --d-quick: 200ms;
+  --d-modal: 320ms;
+  --d-sheet: 420ms;
+
+  /* ══ DARK (primary) ═══════════════════════════════════════════════════ */
+  --canvas: #0c0a07;
+  --bg: #110e0b;
+  --surface-1: #1a1712;
+  --surface-2: #231f1a;
+  --surface-3: #2c2822;
+  --border-subtle: #2f2b25;
+  --border: #3b3730;
+  --border-strong: #534d46;
+  --text-faint: #6f6962;
+  --text-muted: #938d84;
+  --text-2: #b6b1a9;
+  --text: #ece8e1;
+
+  /* brand cyan 195 — interactive ONLY, never a status */
+  --brand-3: #0e2c2c;
+  --brand-6: #015151;
+  --brand-8: #036f6f;
+  --brand-9: #07caca;
+  --brand-11: #48eaea;
+  --brand-ink: #04211f;
+
+  /* status — the only other chroma in the product */
+  --ok-3: #082e21;
+  --ok-9: #23daa1;
+  --ok-11: #77efbf;
+  --warn-3: #342306;
+  --warn-9: #f5af20;
+  --warn-11: #ffc76c;
+  --err-3: #3c1c1c;
+  --err-9: #de5f60;
+  --err-11: #f98e8b;
+  --busy-3: #351d33;
+  --busy-9: #db7cd4;
+  --busy-11: #f0a1e9;
+  --idle-3: #231f1a;
+  --idle-9: #938d84;
+  --idle-11: #b6b1a9;
+
+  /* the primary action is an ink slab, not an accent fill: the accent stays
+     reserved for "you are pointing at this" */
+  --slab: #efeae4;
+  --slab-ink: #130f0a;
+
+  /* terminal ANSI — a separate namespace held at constant L per tier, so a
+     \033[32m in a log never reads as a UI success pill */
+  --a-red: #f68482;
+  --a-green: #6ec272;
+  --a-yellow: #c7a92a;
+  --a-blue: #60b0ff;
+  --a-magenta: #dc89d5;
+  --a-cyan: #03c3c3;
+  --a-dim: #65696f;
+  --a-fg: #d3d8de;
+
+  /* depth: ladder + hairline + bezel; real shadow only on overlays */
+  --edge: inset 0 0 0 1px var(--border);
+  --bezel: inset 0 1px 0 rgb(255 255 255 / 0.05), inset 0 -1px 0 rgb(0 0 0 / 0.22);
+  --lift: 0 1px 1px rgb(0 0 0 / 0.3), 0 8px 20px -6px rgb(0 0 0 / 0.45),
+    0 28px 48px -12px rgb(0 0 0 / 0.5);
+  --scrim: rgb(8 6 4 / 0.62);
+
+  color-scheme: dark;
+}
+
+/* ══ LIGHT ═══════════════════════════════════════════════════════════════
+ * Bone, not white. In dark the surface ladder separates on its own; in light
+ * the plate/page delta is only ~1.05, so light mode leans on the hairline.
+ */
+:root[data-theme="light"] {
+  --canvas: #f5f2ee;
+  --bg: #faf7f4;
+  --surface-1: #fffdfb;
+  --surface-2: #f3efeb;
+  --surface-3: #ebe7e2;
+  --border-subtle: #e6e2dd;
+  --border: #d8d3cd;
+  --border-strong: #c1bbb4;
+  --text-faint: #9d978f;
+  --text-muted: #766f66;
+  --text-2: #585149;
+  --text: #211b14;
+
+  --brand-3: #dcf9f8;
+  --brand-6: #a1e2e1;
+  --brand-8: #76c8c7;
+  --brand-9: #058282;
+  --brand-11: #017474;
+  --brand-ink: #ffffff;
+
+  --ok-3: #e0f9ed;
+  --ok-9: #0b8460;
+  --ok-11: #007654;
+  --warn-3: #fdf0dc;
+  --warn-9: #9c6c01;
+  --warn-11: #895e01;
+  --err-3: #ffedec;
+  --err-9: #da3844;
+  --err-11: #b4383e;
+  --busy-3: #feebfc;
+  --busy-9: #af39a9;
+  --busy-11: #93398e;
+  --idle-3: #f3efeb;
+  --idle-9: #9d978f;
+  --idle-11: #585149;
+
+  --slab: #1a150f;
+  --slab-ink: #f9f6f2;
+
+  --a-red: #b3261e;
+  --a-green: #1f7a33;
+  --a-yellow: #7a5c00;
+  --a-blue: #1a5fb4;
+  --a-magenta: #9c27b0;
+  --a-cyan: #00696b;
+  --a-dim: #8a857e;
+  --a-fg: #2b2620;
+
+  --edge: inset 0 0 0 1px var(--border);
+  --bezel: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.04);
+  --lift: 0 1px 2px rgb(60 50 40 / 0.08), 0 8px 20px -6px rgb(60 50 40 / 0.14),
+    0 28px 48px -12px rgb(60 50 40 / 0.16);
+  --scrim: rgb(70 60 50 / 0.34);
+
+  color-scheme: light;
+}
+
+/* System preference — only while the operator has not chosen explicitly. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="light"]) {
+    --canvas: #f5f2ee;
+    --bg: #faf7f4;
+    --surface-1: #fffdfb;
+    --surface-2: #f3efeb;
+    --surface-3: #ebe7e2;
+    --border-subtle: #e6e2dd;
+    --border: #d8d3cd;
+    --border-strong: #c1bbb4;
+    --text-faint: #9d978f;
+    --text-muted: #766f66;
+    --text-2: #585149;
+    --text: #211b14;
+
+    --brand-3: #dcf9f8;
+    --brand-6: #a1e2e1;
+    --brand-8: #76c8c7;
+    --brand-9: #058282;
+    --brand-11: #017474;
+    --brand-ink: #ffffff;
+
+    --ok-3: #e0f9ed;
+    --ok-9: #0b8460;
+    --ok-11: #007654;
+    --warn-3: #fdf0dc;
+    --warn-9: #9c6c01;
+    --warn-11: #895e01;
+    --err-3: #ffedec;
+    --err-9: #da3844;
+    --err-11: #b4383e;
+    --busy-3: #feebfc;
+    --busy-9: #af39a9;
+    --busy-11: #93398e;
+    --idle-3: #f3efeb;
+    --idle-9: #9d978f;
+    --idle-11: #585149;
+
+    --slab: #1a150f;
+    --slab-ink: #f9f6f2;
+
+    --a-red: #b3261e;
+    --a-green: #1f7a33;
+    --a-yellow: #7a5c00;
+    --a-blue: #1a5fb4;
+    --a-magenta: #9c27b0;
+    --a-cyan: #00696b;
+    --a-dim: #8a857e;
+    --a-fg: #2b2620;
+
+    --edge: inset 0 0 0 1px var(--border);
+    --bezel: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.04);
+    --lift: 0 1px 2px rgb(60 50 40 / 0.08), 0 8px 20px -6px rgb(60 50 40 / 0.14),
+      0 28px 48px -12px rgb(60 50 40 / 0.16);
+    --scrim: rgb(70 60 50 / 0.34);
+
+    color-scheme: light;
+  }
+}
+
+/* Derived: interactive borders for each ramp. Never stored, always mixed. */
+:root {
+  --brand-edge: color-mix(in oklab, var(--brand-9) 45%, transparent);
+  --ok-8: color-mix(in oklab, var(--ok-9) 45%, transparent);
+  --warn-8: color-mix(in oklab, var(--warn-9) 45%, transparent);
+  --err-8: color-mix(in oklab, var(--err-9) 45%, transparent);
+  --busy-8: color-mix(in oklab, var(--busy-9) 45%, transparent);
+  --idle-8: color-mix(in oklab, var(--idle-9) 35%, transparent);
+}

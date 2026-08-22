@@ -2,16 +2,16 @@ import { useState } from "react";
 import { ApiError, api } from "../lib/api";
 import { useToast } from "../lib/toast";
 import type { Node } from "../lib/types";
-import { Modal } from "./Modal";
+import { Sheet } from "../ui/Sheet";
 
 /**
  * Give a node the SSH details of the server it runs on.
  *
- * A node the manager didn't install -- one added by hand, or synced in from the
- * panel -- has no way to reach its server, so the manager can't uninstall or
- * reinstall it. Attaching those credentials here is what unlocks that.
+ * A node the manager did not install — added by hand, or synced in from the
+ * panel — has no way to reach its server, so it cannot be uninstalled or
+ * reinstalled. This is what unlocks that.
  */
-export function AttachServerModal({
+export function AttachServerSheet({
   panelId,
   node,
   onClose,
@@ -29,7 +29,7 @@ export function AttachServerModal({
   const [authType, setAuthType] = useState<"password" | "key">("password");
   const [password, setPassword] = useState("");
   const [privateKey, setPrivateKey] = useState("");
-  const [keyPassphrase, setKeyPassphrase] = useState("");
+  const [passphrase, setPassphrase] = useState("");
   const [serverName, setServerName] = useState(node.server_node_name || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,91 +46,102 @@ export function AttachServerModal({
         auth_type: authType,
         password: authType === "password" ? password : undefined,
         private_key: authType === "key" ? privateKey : undefined,
-        key_passphrase: keyPassphrase || undefined,
+        key_passphrase: passphrase || undefined,
         server_name: serverName.trim() || undefined,
       });
-      toast.push("ok", `SSH details saved for ${node.name}`);
+      toast.push("ok", `SSH saved for ${node.name}`);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The SSH details could not be saved");
+      setError(err instanceof ApiError ? err.message : "Could not save the SSH details");
       setBusy(false);
     }
   };
 
   return (
-    <Modal
-      title={`Add SSH to ${node.name}`}
-      subtitle="So the manager can uninstall or reinstall this node on its server."
+    <Sheet
+      title="Add SSH access"
+      subtitle={`So the manager can uninstall or reinstall ${node.name} on its server.`}
       onClose={onClose}
       footer={
         <>
-          <button className="btn btn--ghost" onClick={onClose}>
+          <button className="btn btn--ghost" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn btn--primary" onClick={submit} disabled={busy}>
-            {busy ? <span className="spinner" /> : null} Save SSH details
+          <button className="btn btn--primary" form="attach" disabled={busy}>
+            {busy && <span className="spin" />} Save
           </button>
         </>
       }
     >
       {error && <div className="alert alert--err">{error}</div>}
-      <form onSubmit={submit}>
+      <form id="attach" onSubmit={submit}>
         <div className="row2">
           <div className="field">
-            <label htmlFor="as-host">Server host / IP</label>
+            <label htmlFor="a-host">Host</label>
             <input
-              id="as-host"
+              id="a-host"
               className="input mono"
               value={host}
               onChange={(e) => setHost(e.target.value)}
               placeholder="203.0.113.10"
-              required
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoFocus
+              required
             />
           </div>
           <div className="field">
-            <label htmlFor="as-port">SSH port</label>
+            <label htmlFor="a-port">SSH port</label>
             <input
-              id="as-port"
+              id="a-port"
               className="input mono"
-              type="number"
-              min={1}
-              max={65535}
               value={sshPort}
               onChange={(e) => setSshPort(e.target.value)}
-              required
+              inputMode="numeric"
+              pattern="\d*"
             />
           </div>
         </div>
-
         <div className="field">
-          <label htmlFor="as-user">SSH username</label>
+          <label htmlFor="a-user">SSH user</label>
           <input
-            id="as-user"
+            id="a-user"
             className="input mono"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="root"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="username"
           />
         </div>
-
         <div className="field">
           <label>Authentication</label>
           <div className="seg">
-            <button type="button" className={authType === "password" ? "on" : ""} onClick={() => setAuthType("password")}>
+            <button
+              type="button"
+              className={authType === "password" ? "on" : ""}
+              onClick={() => setAuthType("password")}
+            >
               Password
             </button>
-            <button type="button" className={authType === "key" ? "on" : ""} onClick={() => setAuthType("key")}>
-              Private key
+            <button
+              type="button"
+              className={authType === "key" ? "on" : ""}
+              onClick={() => setAuthType("key")}
+            >
+              Key
             </button>
           </div>
         </div>
-
         {authType === "password" ? (
           <div className="field">
-            <label htmlFor="as-pass">Password</label>
+            <label htmlFor="a-pass">Password</label>
             <input
-              id="as-pass"
+              id="a-pass"
               className="input"
               type="password"
               value={password}
@@ -142,46 +153,49 @@ export function AttachServerModal({
         ) : (
           <>
             <div className="field">
-              <label htmlFor="as-key">Private key</label>
+              <label htmlFor="a-key">Private key</label>
               <textarea
-                id="as-key"
+                id="a-key"
                 className="textarea mono"
-                rows={5}
                 value={privateKey}
                 onChange={(e) => setPrivateKey(e.target.value)}
-                placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                placeholder={"-----BEGIN OPENSSH PRIVATE KEY-----\n…"}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
               />
             </div>
             <div className="field">
-              <label htmlFor="as-kpass">Key passphrase (optional)</label>
+              <label htmlFor="a-kp">Key passphrase</label>
               <input
-                id="as-kpass"
+                id="a-kp"
                 className="input"
                 type="password"
-                value={keyPassphrase}
-                onChange={(e) => setKeyPassphrase(e.target.value)}
+                value={passphrase}
+                onChange={(e) => setPassphrase(e.target.value)}
                 autoComplete="off"
               />
             </div>
           </>
         )}
-
         <div className="field">
-          <label htmlFor="as-name">Install name (optional)</label>
+          <label htmlFor="a-slug">Install name</label>
           <input
-            id="as-name"
+            id="a-slug"
             className="input mono"
             value={serverName}
             onChange={(e) => setServerName(e.target.value)}
             placeholder="derived from the node name"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
           />
           <div className="hint">
-            The name the node was installed under on the server. An uninstall uses it to find
-            the node; leave it blank to derive it from the node's name.
+            What the node was installed as on the server. An uninstall uses it to find the node.
           </div>
         </div>
       </form>
-    </Modal>
+    </Sheet>
   );
 }

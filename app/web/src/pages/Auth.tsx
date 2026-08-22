@@ -1,20 +1,16 @@
 import { useState } from "react";
-import { BrandMark } from "../components/Brand";
 import { ApiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { servedVersion } from "../lib/bootstrap";
+import { BrandMark } from "../ui/Icon";
 
 /**
- * The sign-in screen, and the one screen that comes before it.
+ * Signing in — and the one screen that comes before it.
  *
  * There is no "create an account" link. The installer creates the first account
- * from the username and password it was given, and further accounts are added
- * from Settings by somebody already signed in — because an open signup form on
- * an internet-facing panel means the first stranger to find the URL owns it.
- *
- * The create-the-first-account form appears only when the panel says it has no
- * accounts at all: an install whose account creation failed, or a database
- * restored without one.
+ * from the username and password it was given; further accounts are added from
+ * Settings by somebody already signed in. An open signup form on an
+ * internet-facing panel means the first stranger to find the URL owns it.
  */
 export function AuthPage() {
   const { login, setup, needsSetup } = useAuth();
@@ -45,31 +41,35 @@ export function AuthPage() {
   return (
     <div className="auth">
       <div className="auth__card">
-        <div className="auth__brand">
-          <BrandMark />
+        <div className="auth__mark">
+          <BrandMark size={38} />
           <div>
-            <div className="auth__title">{needsSetup ? "Set up this panel" : "Welcome back"}</div>
-            <div className="auth__sub">
+            <div className="auth__t">{needsSetup ? "Set up this panel" : "PasarGuard"}</div>
+            <div className="auth__s">
               {needsSetup
                 ? "No account exists yet. The first one you create signs in from now on."
-                : "Sign in to manage your PasarGuard panels and nodes"}
+                : "Sign in to the control plane"}
             </div>
           </div>
         </div>
 
-        <div className="card auth__box">
+        <div className="plate auth__box">
           {error && <div className="alert alert--err">{error}</div>}
           <form onSubmit={submit}>
             <div className="field">
               <label htmlFor="u">Username</label>
               <input
                 id="u"
-                className="input"
+                className="input mono"
                 autoFocus
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
                 required
                 minLength={needsSetup ? 3 : 1}
               />
@@ -82,8 +82,8 @@ export function AuthPage() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
                 autoComplete={needsSetup ? "new-password" : "current-password"}
+                enterKeyHint={needsSetup ? "next" : "go"}
                 required
                 minLength={needsSetup ? 6 : 1}
               />
@@ -97,15 +97,16 @@ export function AuthPage() {
                   type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="••••••••"
                   autoComplete="new-password"
+                  enterKeyHint="go"
                   required
                   minLength={6}
                 />
               </div>
             )}
             <button className="btn btn--primary btn--block" disabled={busy} type="submit">
-              {busy ? <span className="spinner" /> : needsSetup ? "Create account" : "Sign in"}
+              {busy && <span className="spin" />}
+              {needsSetup ? "Create account" : "Sign in"}
             </button>
           </form>
 
@@ -123,7 +124,7 @@ export function AuthPage() {
           </div>
         </div>
 
-        {servedVersion && <div className="auth__version mono">{servedVersion}</div>}
+        {servedVersion && <div className="auth__ver">{servedVersion}</div>}
       </div>
     </div>
   );

@@ -1,13 +1,24 @@
 import { useState } from "react";
 import type { NodeEvent } from "../lib/types";
+import { IconCheck } from "../ui/Icon";
 import { Terminal } from "./Terminal";
+
+/**
+ * What the installer is doing, in six phases.
+ *
+ * This is the one screen in the product allowed to be visually rich — it is the
+ * moment an operator is watching a remote machine being built, and the honest
+ * thing to do is show the work. Everything else stays quiet.
+ *
+ * The phases are derived from the log rather than reported by the backend, so
+ * the strings below are a contract with the installer's own output.
+ */
 
 type State = "pending" | "active" | "done" | "error";
 
 interface Phase {
   key: string;
   title: string;
-  /** substrings whose presence in the log marks this phase complete */
   done: string[];
 }
 
@@ -17,8 +28,8 @@ const PHASES: Phase[] = [
   {
     key: "node",
     title: "Install Docker & the node",
-    // Only the node installer's own completion line — not the CLI step's
-    // "node script installed successfully" message.
+    // The node installer's own completion line — not the CLI step's
+    // "node script installed successfully".
     done: ["Node installation completed"],
   },
   {
@@ -33,7 +44,9 @@ const PHASES: Phase[] = [
 function computeStates(log: string, provision: string, live: boolean): State[] {
   const failed = provision === "InstallFailed" || provision === "InstallCancelled";
   const installed = provision === "Installed";
-  const states: State[] = PHASES.map((p) => (p.done.some((s) => log.includes(s)) ? "done" : "pending"));
+  const states: State[] = PHASES.map((p) =>
+    p.done.some((s) => log.includes(s)) ? "done" : "pending",
+  );
   if (installed) return states.map(() => "done");
 
   const firstPending = states.indexOf("pending");
@@ -44,7 +57,6 @@ function computeStates(log: string, provision: string, live: boolean): State[] {
   return states;
 }
 
-// Surface port-selection notes under the install phase.
 function portNotes(log: string): string[] {
   const notes: string[] = [];
   for (const line of log.split("\n")) {
@@ -55,7 +67,7 @@ function portNotes(log: string): string[] {
   return notes.slice(-3);
 }
 
-export function FriendlyProgress({
+export function Timeline({
   events,
   provision,
   live,
@@ -68,61 +80,77 @@ export function FriendlyProgress({
   const log = events.map((e) => e.message || "").join("\n");
   const states = computeStates(log, provision, live);
   const notes = portNotes(log);
-  // The most recent failure of this attempt, not the first one ever recorded.
   const failMsg = [...events]
     .reverse()
     .find((e) => e.is_success === false && (e.type.includes("Failed") || e.type.includes("Cancelled")))
     ?.message;
 
+  const doneCount = states.filter((s) => s === "done").length;
+  const activeIdx = states.findIndex((s) => s === "active");
+  const current = activeIdx === -1 ? PHASES[Math.min(doneCount, PHASES.length - 1)] : PHASES[activeIdx];
+
   return (
     <div>
-      <div className="flow">
+      {/* mobile: one line + a progress hairline. desktop: the full timeline. */}
+      <div className="flowbar only-mobile">
+        <span className="mono">
+          {Math.min(doneCount + (activeIdx === -1 ? 0 : 1), PHASES.length)}/{PHASES.length}
+        </span>
+        <span className="truncate" style={{ flex: 1 }}>
+          {current?.title}
+        </span>
+      </div>
+      <div className="flowbar__track only-mobile" style={{ marginBottom: "var(--s3)" }}>
+        <div
+          className="flowbar__fill"
+          style={{ width: `${(doneCount / PHASES.length) * 100}%` }}
+        />
+      </div>
+
+      <div className="flow only-desktop">
         {PHASES.map((p, i) => {
           const st = states[i];
+          const last = i === PHASES.length - 1;
           return (
             <div key={p.key} className={`flow__row ${st}`}>
               <div className="flow__rail">
-                <span className="flow__node">
+                <span className="flow__dot">
                   {st === "done" ? (
-                    <Check />
+                    <IconCheck size={13} />
                   ) : st === "active" ? (
-                    <span className="spinner" style={{ width: 13, height: 13, borderTopColor: "var(--accent)" }} />
+                    <span className="spin" style={{ width: 11, height: 11 }} />
                   ) : st === "error" ? (
-                    "✕"
+                    "×"
                   ) : (
-                    <span className="flow__dot" />
+                    <span className="flow__pip" />
                   )}
                 </span>
-                <span className="flow__line" />
+                {!last && <span className="flow__line" />}
               </div>
               <div className="flow__body">
-                <div className="flow__title">{p.title}</div>
+                <div className="flow__t">{p.title}</div>
                 {p.key === "node" && notes.length > 0 && (st === "active" || st === "done") && (
                   <div className="flow__note">{notes.join("  ·  ")}</div>
                 )}
-                {st === "error" && failMsg && <div className="flow__note" style={{ color: "var(--err)" }}>{failMsg}</div>}
+                {st === "error" && failMsg && (
+                  <div className="flow__note" style={{ color: "var(--err-11)" }}>
+                    {failMsg}
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
       </div>
 
-      <button className="log-toggle" onClick={() => setShowLog((s) => !s)}>
-        {showLog ? "▾ Hide raw log" : "▸ Show raw log"}
+      <button className="linkish" onClick={() => setShowLog((s) => !s)}>
+        {showLog ? "hide raw log" : "show raw log"}
       </button>
       {showLog && (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ marginTop: "var(--s2)" }}>
           <Terminal events={events} live={live} />
         </div>
       )}
     </div>
-  );
-}
-
-function Check() {
-  return (
-    <svg className="flow__check" viewBox="0 0 24 24" fill="none">
-      <path d="M5 12.5 10 17.5 19 6.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }

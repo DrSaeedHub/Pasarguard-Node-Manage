@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import { useToast } from "../lib/toast";
-import { latestEventId, useNodeJob } from "../lib/useNodeJob";
 import type { Node } from "../lib/types";
-import { Modal } from "./Modal";
+import { latestEventId, useNodeJob } from "../lib/useNodeJob";
+import { Sheet } from "../ui/Sheet";
 import { Terminal } from "./Terminal";
 
-export function DeleteNodeModal({
+/**
+ * Deleting a node is three separate decisions, so it asks three questions:
+ * forget it here, remove it from the panel, and tear it off the server. Only
+ * the first is mandatory.
+ */
+export function DeleteNodeSheet({
   panelId,
   node,
   onClose,
@@ -23,8 +28,6 @@ export function DeleteNodeModal({
   const [removeData, setRemoveData] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // uninstall-in-progress view
   const [phase, setPhase] = useState<"confirm" | "running">("confirm");
   const job = useNodeJob(panelId, "uninstall");
   const [cancelling, setCancelling] = useState(false);
@@ -33,7 +36,6 @@ export function DeleteNodeModal({
     setError(null);
     setBusy(true);
     try {
-      // Baseline the log so a retry doesn't inherit the previous failure.
       const baseline = uninstall ? await latestEventId(panelId, node.id) : 0;
       const res = await api.deleteNode(panelId, node.id, {
         remove_from_panel: removeFromPanel,
@@ -45,21 +47,17 @@ export function DeleteNodeModal({
         setPhase("running");
         job.begin(node.id, baseline);
       } else {
-        if (res.panel_error) {
-          toast.push("err", `Removed here, but the panel refused: ${res.panel_error}`);
-        } else {
-          toast.push("ok", `Node ${node.name} removed`);
-        }
+        if (res.panel_error) toast.push("err", `Removed here, but the panel refused: ${res.panel_error}`);
+        else toast.push("ok", `${node.name} removed`);
         onDone();
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete node");
+      setError(err instanceof ApiError ? err.message : "Could not delete the node");
     } finally {
       setBusy(false);
     }
   };
 
-  /** Uninstall failed — forget the node here regardless of the server state. */
   const removeAnyway = async () => {
     setError(null);
     setBusy(true);
@@ -70,10 +68,10 @@ export function DeleteNodeModal({
         remove_node_data: removeData,
         force: true,
       });
-      toast.push("ok", `Node ${node.name} removed from the manager`);
+      toast.push("ok", `${node.name} removed from the manager`);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove node");
+      setError(err instanceof ApiError ? err.message : "Could not remove the node");
       setBusy(false);
     }
   };
@@ -84,7 +82,7 @@ export function DeleteNodeModal({
     try {
       const baseline = await latestEventId(panelId, node.id);
       const res = await api.deleteNode(panelId, node.id, {
-        remove_from_panel: false, // already handled on the first attempt
+        remove_from_panel: false, // handled on the first attempt
         uninstall_from_server: true,
         remove_node_data: removeData,
       });
@@ -109,9 +107,9 @@ export function DeleteNodeModal({
     const running = job.state === "running";
     const failed = job.state === "fail" || job.state === "cancelled";
     return (
-      <Modal
+      <Sheet
         title={`Uninstalling ${node.name}`}
-        subtitle={running ? "Removing the node from the server over SSH…" : undefined}
+        subtitle={running ? "Removing it from the server over SSH." : undefined}
         onClose={running ? onDone : onClose}
         wide
         footer={
@@ -121,19 +119,19 @@ export function DeleteNodeModal({
                 Run in background
               </button>
               <button className="btn btn--danger" onClick={cancel} disabled={cancelling}>
-                {cancelling ? <span className="spinner" /> : "Cancel uninstall"}
+                {cancelling && <span className="spin" />} Cancel
               </button>
             </>
           ) : failed ? (
             <>
               <button className="btn btn--ghost" onClick={onDone}>
-                Keep the node
+                Keep it
               </button>
               <button className="btn btn--danger" onClick={removeAnyway} disabled={busy}>
-                Remove from manager anyway
+                Remove anyway
               </button>
               <button className="btn btn--primary" onClick={retryUninstall} disabled={busy}>
-                {busy ? <span className="spinner" /> : "Retry uninstall"}
+                {busy && <span className="spin" />} Retry
               </button>
             </>
           ) : (
@@ -144,7 +142,7 @@ export function DeleteNodeModal({
         }
       >
         {error && <div className="alert alert--err">{error}</div>}
-        {job.state === "ok" && <div className="alert alert--ok">Node uninstalled and removed everywhere.</div>}
+        {job.state === "ok" && <div className="alert alert--ok">Node uninstalled and removed.</div>}
         {job.state === "cancelled" && (
           <div className="alert alert--err">
             Uninstall cancelled. The node was kept here so you can retry or remove it anyway.
@@ -152,19 +150,21 @@ export function DeleteNodeModal({
         )}
         {job.state === "fail" && (
           <div className="alert alert--err">
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>Uninstall did not finish cleanly</div>
-            {job.node?.status_message || "Check the log below, then retry or remove it from the manager anyway."}
+            <div style={{ minWidth: 0 }}>
+              <div className="alert__t">Uninstall did not finish cleanly</div>
+              {job.node?.status_message || "Check the log, then retry or remove it anyway."}
+            </div>
           </div>
         )}
-        <Terminal events={job.events} live={running} />
-      </Modal>
+        <Terminal events={job.events} live={running} label={`${node.name}.uninstall`} />
+      </Sheet>
     );
   }
 
   return (
-    <Modal
+    <Sheet
       title={`Delete ${node.name}`}
-      subtitle="Choose what to remove. Server uninstall uses the saved SSH credentials."
+      subtitle="Choose what to remove. The server uninstall uses the saved SSH credentials."
       onClose={onClose}
       footer={
         <>
@@ -172,22 +172,22 @@ export function DeleteNodeModal({
             Cancel
           </button>
           <button className="btn btn--danger" onClick={() => startDelete(false)} disabled={busy}>
-            {busy ? <span className="spinner" /> : "Delete node"}
+            {busy && <span className="spin" />} Delete
           </button>
         </>
       }
     >
       {error && <div className="alert alert--err">{error}</div>}
 
-      <label className="check" style={{ marginBottom: 16 }}>
+      <label className="checkrow">
         <input type="checkbox" checked disabled />
         <span>
           <span className="t">Remove from the manager</span>
-          <span className="s">Deletes this node from your manager. Always happens.</span>
+          <span className="s">Always happens.</span>
         </span>
       </label>
 
-      <label className="check" style={{ marginBottom: 16 }}>
+      <label className="checkrow">
         <input
           type="checkbox"
           checked={removeFromPanel}
@@ -199,12 +199,12 @@ export function DeleteNodeModal({
           <span className="s">
             {node.panel_node_id == null
               ? "This node was never registered on the panel."
-              : `Deletes node #${node.panel_node_id} from the panel via its API.`}
+              : `Deletes node #${node.panel_node_id} from the panel.`}
           </span>
         </span>
       </label>
 
-      <label className="check" style={{ marginBottom: uninstall ? 12 : 0, opacity: node.has_server ? 1 : 0.55 }}>
+      <label className="checkrow">
         <input
           type="checkbox"
           checked={uninstall}
@@ -212,33 +212,37 @@ export function DeleteNodeModal({
           disabled={!node.has_server}
         />
         <span>
-          <span className="t">Uninstall from the server (SSH)</span>
+          <span className="t">Uninstall from the server</span>
           <span className="s">
             {node.has_server
-              ? `Runs "pg-node uninstall --name ${node.server_node_name ?? ""}" on ${node.server_host} using saved SSH credentials.`
-              : "No SSH credentials saved — only available for nodes installed by the wizard."}
+              ? `Runs pg-node uninstall on ${node.server_host} over SSH.`
+              : "No SSH credentials saved — add them from the node's menu first."}
           </span>
         </span>
       </label>
 
       {uninstall && (
-        <label className="check" style={{ marginLeft: 26 }}>
-          <input type="checkbox" checked={removeData} onChange={(e) => setRemoveData(e.target.checked)} />
+        <label className="checkrow" style={{ marginInlineStart: "var(--s6)" }}>
+          <input
+            type="checkbox"
+            checked={removeData}
+            onChange={(e) => setRemoveData(e.target.checked)}
+          />
           <span>
-            <span className="t">Also remove node data files</span>
+            <span className="t">Also delete its data files</span>
             <span className="s">
-              Deletes /var/lib/{node.server_node_name ?? "<name>"} (certs and config) from the server.
+              Removes /var/lib/{node.server_node_name ?? "<name>"} — certificates and config.
             </span>
           </span>
         </label>
       )}
 
       {node.job_running && (
-        <div className="alert alert--warn" style={{ marginTop: 16, marginBottom: 0 }}>
+        <div className="alert alert--warn" style={{ marginTop: "var(--s3)", marginBottom: 0 }}>
           An {node.job_kind} is running for this node right now. Cancel it first, or delete with
-          <b> remove anyway</b> after it stops.
+          "remove anyway" once it stops.
         </div>
       )}
-    </Modal>
+    </Sheet>
   );
 }

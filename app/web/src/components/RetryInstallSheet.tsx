@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import type { Node } from "../lib/types";
 import { latestEventId, useNodeJob } from "../lib/useNodeJob";
-import { FriendlyProgress } from "./FriendlyProgress";
-import { Modal } from "./Modal";
+import { Sheet } from "../ui/Sheet";
+import { Terminal } from "./Terminal";
+import { Timeline } from "./Timeline";
 
 /**
- * Re-run a failed install from the node list, streaming the same live progress
- * the wizard shows.
+ * Re-run a failed install from the node list.
  *
  * The backend picks the cheapest thing that can work: a node whose server side
  * finished but whose panel registration failed is only re-registered, so a
  * retry does not fight with the install already sitting on the server.
  */
-export function RetryInstallModal({
+export function RetryInstallSheet({
   panelId,
   node,
   onClose,
@@ -29,9 +29,8 @@ export function RetryInstallModal({
   const [mode, setMode] = useState<"install" | "register" | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  // The node's own message tells us whether the name is already taken.
   const nameTaken = /already installed/i.test(node.status_message ?? "");
-  const [force, setForce] = useState(nameTaken);
+  const [force] = useState(nameTaken);
   const started = useRef(false);
 
   const start = async (withForce: boolean) => {
@@ -55,7 +54,7 @@ export function RetryInstallModal({
     }
   };
 
-  // Kick the first attempt off as soon as the modal opens (StrictMode-safe).
+  // Kick the first attempt off as the sheet opens (StrictMode-safe).
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -76,14 +75,14 @@ export function RetryInstallModal({
   const failed = job.state === "fail" || job.state === "cancelled";
 
   return (
-    <Modal
+    <Sheet
       title={`Retrying ${node.name}`}
       subtitle={
-        running
-          ? mode === "register"
-            ? "The server is already set up — re-registering it on the panel."
-            : "Running the install again over SSH. You can close this and it keeps going."
-          : undefined
+        mode === "register"
+          ? "Already installed on the server — only re-registering it on the panel."
+          : running
+            ? "Re-running the install over SSH."
+            : undefined
       }
       onClose={running ? onDone : onClose}
       wide
@@ -94,7 +93,7 @@ export function RetryInstallModal({
               Run in background
             </button>
             <button className="btn btn--danger" onClick={cancel} disabled={cancelling}>
-              {cancelling ? <span className="spinner" /> : "Cancel"}
+              {cancelling && <span className="spin" />} Cancel
             </button>
           </>
         ) : failed ? (
@@ -102,8 +101,11 @@ export function RetryInstallModal({
             <button className="btn btn--ghost" onClick={onDone}>
               Close
             </button>
+            <button className="btn" disabled={busy} onClick={() => start(true)}>
+              Reinstall over it
+            </button>
             <button className="btn btn--primary" disabled={busy} onClick={() => start(force)}>
-              {busy ? <span className="spinner" /> : "Try again"}
+              {busy && <span className="spin" />} Retry again
             </button>
           </>
         ) : (
@@ -114,33 +116,28 @@ export function RetryInstallModal({
       }
     >
       {error && <div className="alert alert--err">{error}</div>}
-      {job.state === "ok" && <div className="alert alert--ok">Node installed and connected to the panel.</div>}
-      {job.state === "cancelled" && <div className="alert alert--err">Retry cancelled.</div>}
+      {job.state === "ok" && <div className="alert alert--ok">Node installed and connected.</div>}
       {job.state === "fail" && (
         <div className="alert alert--err">
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>Still failing</div>
-          {job.node?.status_message || "Open the raw log below for details."}
+          <div style={{ minWidth: 0 }}>
+            <div className="alert__t">Retry failed</div>
+            {job.node?.status_message || "The log below has the detail."}
+          </div>
         </div>
       )}
 
-      {failed && (
-        <label className="check" style={{ marginBottom: 16 }}>
-          <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-          <span>
-            <span className="t">Reinstall over the existing node</span>
-            <span className="s">
-              Use this when the server says the install name is already taken — the previous attempt
-              usually leaves one behind.
-            </span>
-          </span>
-        </label>
-      )}
-
-      <FriendlyProgress
-        events={job.events}
-        provision={job.node?.provision_status ?? node.provision_status}
-        live={running}
-      />
-    </Modal>
+      <div className="wiz wiz--run">
+        <div className="wiz__flow">
+          <Timeline
+            events={job.events}
+            provision={job.node?.provision_status ?? "Pending"}
+            live={running}
+          />
+        </div>
+        <div className="wiz__term only-desktop">
+          <Terminal events={job.events} live={running} />
+        </div>
+      </div>
+    </Sheet>
   );
 }

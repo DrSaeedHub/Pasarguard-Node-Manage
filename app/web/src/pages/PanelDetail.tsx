@@ -1,38 +1,44 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { AddNodeModal } from "../components/AddNodeModal";
-import { AttachServerModal } from "../components/AttachServerModal";
-import { CredentialsModal } from "../components/Credentials";
-import { DeleteNodeModal } from "../components/DeleteNodeModal";
+import { useNavigate, useParams } from "react-router-dom";
+import { AttachServerSheet } from "../components/AttachServerSheet";
+import { ConnectNodeSheet } from "../components/ConnectNodeSheet";
+import { CredentialsSheet } from "../components/CredentialsSheet";
+import { DeleteNodeSheet } from "../components/DeleteNodeSheet";
 import { InstallWizard } from "../components/InstallWizard";
-import { Modal } from "../components/Modal";
-import { RetryInstallModal } from "../components/RetryInstallModal";
-import { SyncModal } from "../components/SyncModal";
-import { NodeStatus, PanelStatus, ProvisionTag } from "../components/Status";
-import { Terminal } from "../components/Terminal";
+import { NodeActionsSheet } from "../components/NodeActionsSheet";
+import { NodeLogSheet } from "../components/NodeLogSheet";
+import { NodeRow } from "../components/NodeRow";
+import { RetryInstallSheet } from "../components/RetryInstallSheet";
+import { SyncSheet } from "../components/SyncSheet";
 import { api } from "../lib/api";
+import { usePanels } from "../lib/panels";
 import { useToast } from "../lib/toast";
-import type { CoreOption, Node, NodeEvent, Panel } from "../lib/types";
+import type { CoreOption, Node, Panel } from "../lib/types";
+import { IconBolt, IconPlus, IconRefresh, IconSync, IconTrash } from "../ui/Icon";
+import { PanelStatusPill, panelState } from "../ui/Status";
 
 export function PanelDetail() {
   const { panelId } = useParams();
   const pid = Number(panelId);
   const navigate = useNavigate();
   const toast = useToast();
+  const { put, drop, reload } = usePanels();
 
   const [panel, setPanel] = useState<Panel | null>(null);
   const [nodes, setNodes] = useState<Node[] | null>(null);
   const [cores, setCores] = useState<CoreOption[]>([]);
-  const [showAdd, setShowAdd] = useState(false);
-  const [showWizard, setShowWizard] = useState(false);
-  const [deleting, setDeleting] = useState<Node | null>(null);
-  const [logNode, setLogNode] = useState<Node | null>(null);
-  const [credNode, setCredNode] = useState<Node | null>(null);
-  const [retryNode, setRetryNode] = useState<Node | null>(null);
-  const [attachNode, setAttachNode] = useState<Node | null>(null);
-  const [showSync, setShowSync] = useState(false);
-  const [cancelling, setCancelling] = useState<number | null>(null);
   const [testing, setTesting] = useState(false);
+  const [cancelling, setCancelling] = useState<number | null>(null);
+
+  const [connect, setConnect] = useState(false);
+  const [wizard, setWizard] = useState(false);
+  const [sync, setSync] = useState(false);
+  const [menuNode, setMenuNode] = useState<Node | null>(null);
+  const [keysNode, setKeysNode] = useState<Node | null>(null);
+  const [logNode, setLogNode] = useState<Node | null>(null);
+  const [attachNode, setAttachNode] = useState<Node | null>(null);
+  const [deleteNode, setDeleteNode] = useState<Node | null>(null);
+  const [retryNode, setRetryNode] = useState<Node | null>(null);
 
   const loadNodes = useCallback(async () => {
     try {
@@ -45,26 +51,28 @@ export function PanelDetail() {
   useEffect(() => {
     (async () => {
       try {
-        setPanel(await api.getPanel(pid));
+        const p = await api.getPanel(pid);
+        setPanel(p);
+        put(p);
       } catch {
         toast.push("err", "Panel not found");
         navigate("/");
         return;
       }
-      loadNodes();
+      void loadNodes();
       try {
         setCores(await api.listCores(pid));
       } catch {
-        /* cores optional */
+        /* cores are optional */
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pid]);
 
-  // Light polling so node status + provisioning stay fresh.
+  // Light polling so status and provisioning stay fresh without a socket.
   useEffect(() => {
-    const t = setInterval(loadNodes, 5000);
-    return () => clearInterval(t);
+    const t = window.setInterval(loadNodes, 5000);
+    return () => window.clearInterval(t);
   }, [loadNodes]);
 
   const testConnection = async () => {
@@ -72,11 +80,14 @@ export function PanelDetail() {
     try {
       const p = await api.testPanel(pid);
       setPanel(p);
-      toast.push("ok", "Panel connection OK");
+      put(p);
+      toast.push("ok", "Panel reachable");
     } catch (e) {
       toast.push("err", e instanceof Error ? e.message : "Connection failed");
       try {
-        setPanel(await api.getPanel(pid));
+        const p = await api.getPanel(pid);
+        setPanel(p);
+        put(p);
       } catch {
         /* ignore */
       }
@@ -85,7 +96,6 @@ export function PanelDetail() {
     }
   };
 
-  // Stop an install/uninstall that is running for a node right now.
   const cancelJob = async (node: Node) => {
     setCancelling(node.id);
     try {
@@ -95,296 +105,192 @@ export function PanelDetail() {
       toast.push("err", e instanceof Error ? e.message : "Could not cancel");
     } finally {
       setCancelling(null);
-      loadNodes();
+      void loadNodes();
     }
   };
 
   const removePanel = async () => {
-    if (!confirm("Remove this panel from the manager? Its nodes stay running; this only forgets them here.")) return;
+    if (
+      !window.confirm(
+        "Remove this panel from the manager? Its nodes keep running; this only forgets them here.",
+      )
+    )
+      return;
     await api.deletePanel(pid);
+    drop(pid);
     toast.push("ok", "Panel removed");
     navigate("/");
   };
 
   if (!panel) {
     return (
-      <div className="center-load">
-        <span className="spinner" /> Loading panel…
+      <div className="loading">
+        <span className="spin" /> loading panel
       </div>
     );
   }
 
   return (
-    <div className="container">
-      <div className="breadcrumb">
-        <Link to="/">Panels</Link>
-        <span>/</span>
-        <span style={{ color: "var(--text)" }}>{panel.name}</span>
-      </div>
-
-      <div className="page-head">
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <h1>{panel.name}</h1>
-            <PanelStatus status={panel.status} />
+    <div className="page">
+      <div className="plate phead" data-state={panelState(panel.status)}>
+        <span className="rail-signal" />
+        <div className="phead__main">
+          <div className="phead__title">
+            <h1 className="page__title">{panel.name}</h1>
+            <PanelStatusPill status={panel.status} />
           </div>
-          <p className="mono" style={{ fontSize: 13 }}>{panel.base_url}</p>
+          <div className="phead__url mono">{panel.base_url}</div>
           {panel.status_message && panel.status !== "Connected" && (
-            <div className="alert alert--err" style={{ marginTop: 12, marginBottom: 0 }}>
+            <div className="alert alert--err" style={{ margin: "var(--s3) 0 0" }}>
               {panel.status_message}
             </div>
           )}
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button className="btn" onClick={testConnection} disabled={testing}>
-            {testing ? <span className="spinner" /> : "Test connection"}
+        <div className="phead__actions">
+          <button className="btn btn--sm" onClick={testConnection} disabled={testing}>
+            {testing ? <span className="spin" /> : <IconRefresh size={14} />} Test
           </button>
-          <button className="btn" onClick={() => setShowAdd(true)}>
-            Connect node
+          <button className="btn btn--sm" onClick={() => setConnect(true)}>
+            <IconPlus size={14} /> Connect
           </button>
-          <button className="btn btn--primary" onClick={() => setShowWizard(true)}>
-            <Bolt /> Install node
+          <button className="btn btn--sm btn--primary" onClick={() => setWizard(true)}>
+            <IconBolt size={14} /> Install node
           </button>
         </div>
       </div>
 
-      <div className="section-head">
-        <h2>
-          Nodes <span className="count">{nodes ? nodes.length : ""}</span>
-        </h2>
-        <button className="btn btn--sm" onClick={() => setShowSync(true)}>
-          <Sync /> Sync with panel
+      <div className="section">
+        <div className="section__t">
+          Nodes <span className="section__n">{nodes?.length ?? ""}</span>
+        </div>
+        <button className="btn btn--sm" onClick={() => setSync(true)}>
+          <IconSync size={14} /> Sync
         </button>
       </div>
 
       {nodes === null ? (
-        <div className="center-load">
-          <span className="spinner" /> Loading nodes…
+        <div className="loading">
+          <span className="spin" /> loading nodes
         </div>
       ) : nodes.length === 0 ? (
         <div className="empty">
-          <h3>No nodes on this panel</h3>
-          <p>
-            Install a brand-new node with the SSH wizard, or connect a node you already set up by hand.
+          <div className="empty__t">no nodes on this panel</div>
+          <p className="empty__s">
+            Install a brand-new node over SSH, or connect one you already set up by hand.
           </p>
-          <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-            <button className="btn btn--primary" onClick={() => setShowWizard(true)}>
-              <Bolt /> Install node
+          <div style={{ display: "flex", gap: "var(--s2)", justifyContent: "center", flexWrap: "wrap" }}>
+            <button className="btn btn--primary" onClick={() => setWizard(true)}>
+              <IconBolt size={15} /> Install node
             </button>
-            <button className="btn" onClick={() => setShowAdd(true)}>
-              Connect existing node
+            <button className="btn" onClick={() => setConnect(true)}>
+              Connect existing
             </button>
           </div>
         </div>
       ) : (
-        <div className="node-list">
+        <div className="rows stagger">
           {nodes.map((n) => (
-            <div key={n.id} className="node-row">
-              <div className="node-row__main">
-                <div className="node-row__name">
-                  {n.name}
-                  <NodeStatus status={n.status} />
-                  <ProvisionTag status={n.provision_status} />
-                </div>
-                <div className="node-row__addr">
-                  <span>
-                    <span className="k">addr</span> {n.address}
-                  </span>
-                  <span>
-                    <span className="k">port</span> {n.port}
-                  </span>
-                  <span>
-                    <span className="k">api</span> {n.api_port}
-                  </span>
-                  <span>
-                    <span className="k">core</span> #{n.core_config_id}
-                  </span>
-                  {n.server_node_name && (
-                    <span>
-                      <span className="k">--name</span> {n.server_node_name}
-                    </span>
-                  )}
-                  {n.node_version && (
-                    <span>
-                      <span className="k">node</span> {n.node_version}
-                    </span>
-                  )}
-                  {n.server_host && (
-                    <span>
-                      <span className="k">ssh</span> {n.server_host}
-                    </span>
-                  )}
-                </div>
-                {n.status_message && n.status !== "connected" && (
-                  <div className="node-row__addr" style={{ color: "var(--err)" }}>
-                    {n.status_message}
-                  </div>
-                )}
-                {n.can_retry && (
-                  <div className="node-row__retry">
-                    <span>
-                      {n.provision_status === "InstallCancelled"
-                        ? "Install was cancelled."
-                        : n.provision_status === "Installed"
-                          ? "Installed on the server but not registered on the panel."
-                          : "Install did not finish."}
-                    </span>
-                    <button className="btn btn--sm btn--primary" onClick={() => setRetryNode(n)}>
-                      Retry install
-                    </button>
-                  </div>
-                )}
-                {n.job_running && (
-                  <div className="node-row__retry">
-                    <span>
-                      <span className="spinner" style={{ width: 11, height: 11, marginRight: 6 }} />
-                      {n.job_kind === "uninstall" ? "Uninstalling" : "Installing"} in the background…
-                    </span>
-                    <button
-                      className="btn btn--sm btn--danger"
-                      disabled={cancelling === n.id}
-                      onClick={() => cancelJob(n)}
-                    >
-                      {cancelling === n.id ? <span className="spinner" /> : "Cancel"}
-                    </button>
-                  </div>
-                )}
-              </div>
-              <div className="node-row__side">
-                <span className={`tag${n.connection_type === "grpc" ? " tag--accent" : ""}`}>{n.connection_type}</span>
-                {!n.has_server && (
-                  <button className="btn btn--sm btn--ghost" onClick={() => setAttachNode(n)}>
-                    Add SSH
-                  </button>
-                )}
-                <button className="btn btn--sm btn--ghost" onClick={() => setCredNode(n)}>
-                  Keys
-                </button>
-                <button className="btn btn--sm btn--ghost" onClick={() => setLogNode(n)}>
-                  Log
-                </button>
-                <button className="btn btn--sm btn--danger" onClick={() => setDeleting(n)}>
-                  Delete
-                </button>
-              </div>
-            </div>
+            <NodeRow
+              key={n.id}
+              node={n}
+              cancelling={cancelling === n.id}
+              onMenu={setMenuNode}
+              onRetry={setRetryNode}
+              onCancel={cancelJob}
+            />
           ))}
         </div>
       )}
 
-      <div style={{ marginTop: 40, paddingTop: 18, borderTop: "1px solid var(--border-soft)" }}>
-        <button className="btn btn--sm btn--ghost" style={{ color: "var(--text-faint)" }} onClick={removePanel}>
-          Remove this panel from the manager
+      <div className="danger">
+        <button className="btn btn--sm btn--ghost" onClick={removePanel}>
+          <IconTrash size={14} /> Remove this panel from the manager
         </button>
       </div>
 
-      {showAdd && (
-        <AddNodeModal
+      {connect && (
+        <ConnectNodeSheet
           panelId={pid}
           cores={cores}
-          onClose={() => setShowAdd(false)}
+          onClose={() => setConnect(false)}
           onCreated={() => {
-            setShowAdd(false);
-            loadNodes();
+            setConnect(false);
+            void loadNodes();
+            void reload();
           }}
         />
       )}
-      {showWizard && (
+      {wizard && (
         <InstallWizard
           panelId={pid}
           cores={cores}
-          onClose={() => setShowWizard(false)}
+          onClose={() => setWizard(false)}
           onDone={() => {
-            setShowWizard(false);
-            loadNodes();
+            setWizard(false);
+            void loadNodes();
+            void reload();
           }}
         />
       )}
-      {deleting && (
-        <DeleteNodeModal
+      {sync && (
+        <SyncSheet
           panelId={pid}
-          node={deleting}
-          onClose={() => setDeleting(null)}
-          onDone={() => {
-            setDeleting(null);
-            loadNodes();
+          onClose={() => setSync(false)}
+          onApplied={() => {
+            setSync(false);
+            void loadNodes();
+            void reload();
           }}
         />
       )}
-      {retryNode && (
-        <RetryInstallModal
-          panelId={pid}
-          node={retryNode}
-          onClose={() => setRetryNode(null)}
-          onDone={() => {
-            setRetryNode(null);
-            loadNodes();
-          }}
+      {menuNode && (
+        <NodeActionsSheet
+          node={menuNode}
+          onClose={() => setMenuNode(null)}
+          onKeys={() => setKeysNode(menuNode)}
+          onLog={() => setLogNode(menuNode)}
+          onAttach={() => setAttachNode(menuNode)}
+          onDelete={() => setDeleteNode(menuNode)}
         />
+      )}
+      {keysNode && <CredentialsSheet node={keysNode} onClose={() => setKeysNode(null)} />}
+      {logNode && (
+        <NodeLogSheet panelId={pid} node={logNode} onClose={() => setLogNode(null)} />
       )}
       {attachNode && (
-        <AttachServerModal
+        <AttachServerSheet
           panelId={pid}
           node={attachNode}
           onClose={() => setAttachNode(null)}
           onDone={() => {
             setAttachNode(null);
-            loadNodes();
+            void loadNodes();
           }}
         />
       )}
-      {showSync && (
-        <SyncModal
+      {deleteNode && (
+        <DeleteNodeSheet
           panelId={pid}
-          onClose={() => setShowSync(false)}
-          onApplied={() => {
-            setShowSync(false);
-            loadNodes();
+          node={deleteNode}
+          onClose={() => setDeleteNode(null)}
+          onDone={() => {
+            setDeleteNode(null);
+            void loadNodes();
+            void reload();
           }}
         />
       )}
-      {logNode && <NodeLog panelId={pid} node={logNode} onClose={() => setLogNode(null)} />}
-      {credNode && <CredentialsModal node={credNode} onClose={() => setCredNode(null)} />}
-    </div>
-  );
-}
-
-function NodeLog({ panelId, node, onClose }: { panelId: number; node: Node; onClose: () => void }) {
-  const [events, setEvents] = useState<NodeEvent[]>([]);
-  useEffect(() => {
-    api.nodeEvents(panelId, node.id).then(setEvents).catch(() => setEvents([]));
-  }, [panelId, node.id]);
-  return (
-    <Modal title={`${node.name} — activity log`} onClose={onClose} wide>
-      {events.length === 0 ? (
-        <div className="empty" style={{ padding: 40 }}>
-          <p style={{ marginBottom: 0 }}>No activity recorded for this node yet.</p>
-        </div>
-      ) : (
-        <Terminal events={events} live={false} />
+      {retryNode && (
+        <RetryInstallSheet
+          panelId={pid}
+          node={retryNode}
+          onClose={() => setRetryNode(null)}
+          onDone={() => {
+            setRetryNode(null);
+            void loadNodes();
+          }}
+        />
       )}
-    </Modal>
-  );
-}
-
-function Sync() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M20 11a8 8 0 0 0-14.3-4.9M4 13a8 8 0 0 0 14.3 4.9"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path d="M20 4v4h-4M4 20v-4h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function Bolt() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-      <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="currentColor" />
-    </svg>
+    </div>
   );
 }
