@@ -11,6 +11,7 @@ import { NodeRow } from "../components/NodeRow";
 import { NodeTable } from "../components/NodeTable";
 import { RetryInstallSheet } from "../components/RetryInstallSheet";
 import { SyncSheet } from "../components/SyncSheet";
+import { TransferNodeSheet } from "../components/TransferNodeSheet";
 import { api } from "../lib/api";
 import { usePanels } from "../lib/panels";
 import { useToast } from "../lib/toast";
@@ -39,6 +40,7 @@ export function PanelDetail() {
   const [logNode, setLogNode] = useState<Node | null>(null);
   const [attachNode, setAttachNode] = useState<Node | null>(null);
   const [deleteNode, setDeleteNode] = useState<Node | null>(null);
+  const [transferNode, setTransferNode] = useState<Node | null>(null);
   const [retryNode, setRetryNode] = useState<Node | null>(null);
 
   const loadNodes = useCallback(async () => {
@@ -262,6 +264,7 @@ export function PanelDetail() {
           onKeys={() => setKeysNode(menuNode)}
           onLog={() => setLogNode(menuNode)}
           onAttach={() => setAttachNode(menuNode)}
+          onTransfer={() => setTransferNode(menuNode)}
           onDelete={() => setDeleteNode(menuNode)}
         />
       )}
@@ -277,6 +280,21 @@ export function PanelDetail() {
           onDone={() => {
             setAttachNode(null);
             void loadNodes();
+          }}
+        />
+      )}
+      {transferNode && (
+        <TransferNodeSheet
+          panelId={pid}
+          node={transferNode}
+          onClose={() => {
+            setTransferNode(null);
+            void loadNodes();
+          }}
+          onDone={() => {
+            setTransferNode(null);
+            void loadNodes();
+            void reload();
           }}
         />
       )}

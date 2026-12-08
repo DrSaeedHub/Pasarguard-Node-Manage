@@ -96,7 +96,12 @@ export function NodeRow({
           <div className="row__note">
             <span className="spin" style={{ width: 12, height: 12 }} />
             <span>
-              {n.job_kind === "uninstall" ? "Uninstalling" : "Installing"} in the background
+              {n.job_kind === "uninstall"
+                ? "Uninstalling"
+                : n.job_kind === "transfer"
+                  ? "Moving to another server"
+                  : "Installing"}{" "}
+              in the background
             </span>
             <button
               className="btn btn--sm btn--danger"

@@ -86,6 +86,8 @@ class ProvisionStatus:
     UNINSTALL_FAILED = 80
     INSTALL_CANCELLED = 90
     UNINSTALL_CANCELLED = 100
+    TRANSFERRING = 110     # being moved to another server
+
 
 
 PROVISION_STATUS_SEED = [
@@ -99,6 +101,7 @@ PROVISION_STATUS_SEED = [
     (ProvisionStatus.UNINSTALL_FAILED, "UninstallFailed", "Uninstall failed"),
     (ProvisionStatus.INSTALL_CANCELLED, "InstallCancelled", "Install was cancelled before finishing"),
     (ProvisionStatus.UNINSTALL_CANCELLED, "UninstallCancelled", "Uninstall was cancelled before finishing"),
+    (ProvisionStatus.TRANSFERRING, "Transferring", "Being moved to another server over SSH"),
 ]
 
 # Provision states a node can be retried from (nothing is running right now).
@@ -114,6 +117,7 @@ RETRYABLE_PROVISION_STATUSES = {
 BUSY_PROVISION_STATUSES = {
     ProvisionStatus.INSTALLING,
     ProvisionStatus.UNINSTALLING,
+    ProvisionStatus.TRANSFERRING,
 }
 
 
@@ -134,6 +138,11 @@ class NodeEventType:
     INSTALL_RETRY = 130
     UNINSTALL_CANCELLED = 140
     NODE_FORCE_REMOVED = 150
+    TRANSFER_STARTED = 160
+    TRANSFER_PROGRESS = 170
+    TRANSFER_COMPLETED = 180
+    TRANSFER_FAILED = 190
+    TRANSFER_CANCELLED = 200
 
 
 NODE_EVENT_TYPE_SEED = [
@@ -152,6 +161,11 @@ NODE_EVENT_TYPE_SEED = [
     (NodeEventType.INSTALL_RETRY, "InstallRetry", "A retry of the install was requested"),
     (NodeEventType.UNINSTALL_CANCELLED, "UninstallCancelled", "Node uninstall was cancelled"),
     (NodeEventType.NODE_FORCE_REMOVED, "NodeForceRemoved", "Node removed from the manager without a clean uninstall"),
+    (NodeEventType.TRANSFER_STARTED, "TransferStarted", "Moving the node to another server started"),
+    (NodeEventType.TRANSFER_PROGRESS, "TransferProgress", "Transfer progress output"),
+    (NodeEventType.TRANSFER_COMPLETED, "TransferCompleted", "Node moved to another server"),
+    (NodeEventType.TRANSFER_FAILED, "TransferFailed", "Moving the node to another server failed"),
+    (NodeEventType.TRANSFER_CANCELLED, "TransferCancelled", "Moving the node to another server was cancelled"),
 ]
 
 

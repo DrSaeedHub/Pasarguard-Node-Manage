@@ -3,7 +3,17 @@ import { api, ApiError } from "./api";
 import type { Node, NodeEvent } from "./types";
 
 export type JobState = "idle" | "running" | "ok" | "fail" | "cancelled";
-export type JobKind = "install" | "uninstall";
+export type JobKind = "install" | "uninstall" | "transfer";
+
+/**
+ * A transfer ends with the node back in an ordinary provision status whichever
+ * way it went, so its verdict is read from the event that closes it instead.
+ */
+const TRANSFER_VERDICT: Record<string, JobState> = {
+  TransferCompleted: "ok",
+  TransferFailed: "fail",
+  TransferCancelled: "cancelled",
+};
 
 /** Provision statuses that mean the job has stopped, and how it ended. */
 const TERMINAL: Record<string, JobState> = {
@@ -32,6 +42,7 @@ export function useNodeJob(panelId: number, kind: JobKind, intervalMs = 1500) {
   const lastIdRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const stateRef = useRef<JobState>("idle");
+  const verdictRef = useRef<JobState | null>(null);
 
   const setJobState = useCallback((next: JobState) => {
     stateRef.current = next;
@@ -53,6 +64,9 @@ export function useNodeJob(panelId: number, kind: JobKind, intervalMs = 1500) {
       if (fresh.length > 0) {
         lastIdRef.current = fresh[fresh.length - 1].id;
         setEvents((prev) => [...prev, ...fresh]);
+        for (const e of fresh) {
+          if (TRANSFER_VERDICT[e.type]) verdictRef.current = TRANSFER_VERDICT[e.type];
+        }
       }
     } catch {
       /* transient — keep polling */
@@ -61,6 +75,13 @@ export function useNodeJob(panelId: number, kind: JobKind, intervalMs = 1500) {
     try {
       const fresh = await api.getNode(panelId, nodeId);
       setNode(fresh);
+      if (kind === "transfer") {
+        if (verdictRef.current && !fresh.job_running) {
+          setJobState(verdictRef.current);
+          stop();
+        }
+        return;
+      }
       const ended = TERMINAL[fresh.provision_status];
       // `job_running` guards against reading a stale status in the moment
       // between the retry request and the job actually picking the node up.
@@ -88,6 +109,7 @@ export function useNodeJob(panelId: number, kind: JobKind, intervalMs = 1500) {
       stop();
       nodeIdRef.current = nodeId;
       lastIdRef.current = baselineEventId;
+      verdictRef.current = null;
       setEvents([]);
       setJobState("running");
       void poll();

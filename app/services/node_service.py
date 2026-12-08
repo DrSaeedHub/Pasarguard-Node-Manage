@@ -438,6 +438,23 @@ async def reconcile_stale_jobs() -> None:
             )
         ).scalars().all()
         for node in stale:
+            if node.NodeProvisionStatusTypeID == ProvisionStatus.TRANSFERRING:
+                # A transfer only rewrites the node once the panel has switched
+                # over, so a node still marked Transferring was never switched:
+                # it is exactly where it was, on its old server.
+                node.NodeProvisionStatusTypeID = (
+                    ProvisionStatus.INSTALLED if node.ServerID and node.ServerCa
+                    else ProvisionStatus.MANUAL
+                )
+                await log_event(
+                    db, node_id=node.NodeID, panel_id=node.PanelID,
+                    type_id=NodeEventType.TRANSFER_FAILED,
+                    message="The manager restarted while this node was being moved, so the move "
+                            "was stopped. The node was left on its old server - you can start the "
+                            "transfer again.",
+                    is_success=False, commit=False,
+                )
+                continue
             installing = node.NodeProvisionStatusTypeID == ProvisionStatus.INSTALLING
             node.NodeProvisionStatusTypeID = (
                 ProvisionStatus.INSTALL_FAILED if installing else ProvisionStatus.UNINSTALL_FAILED

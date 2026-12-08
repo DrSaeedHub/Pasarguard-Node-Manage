@@ -97,6 +97,14 @@ export const IconSync = (p: P) => (
   </S>
 );
 
+/** Transfer — one thing leaving one place for another. */
+export const IconTransfer = (p: P) => (
+  <S {...p}>
+    <path d="M4 8h13M13 4l4 4-4 4" />
+    <path d="M20 16H7M11 12l-4 4 4 4" />
+  </S>
+);
+
 /** Install — current through a wire. */
 export const IconBolt = (p: P) => (
   <S {...p}>

@@ -22,6 +22,7 @@ from ..models import AppUser
 from ..schemas import (
     AddressRequest,
     AddressResponse,
+    NodePreferences,
     ServiceInfo,
     SystemInfoResponse,
     UpdatePreferencesRequest,
@@ -251,3 +252,36 @@ async def set_update_preferences(
     )
     await db.commit()
     return await _update_status(db)
+
+
+@router.get("/node-preferences", response_model=NodePreferences)
+async def get_node_preferences(
+    _: AppUser = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> NodePreferences:
+    """How a transferred node's old panel copy is renamed."""
+    return NodePreferences(
+        transfer_rename_prefix=await settings_store.get_str(db, settings_store.TRANSFER_RENAME_PREFIX),
+        transfer_rename_suffix=await settings_store.get_str(db, settings_store.TRANSFER_RENAME_SUFFIX),
+    )
+
+
+@router.put("/node-preferences", response_model=NodePreferences)
+async def set_node_preferences(
+    body: NodePreferences,
+    _: AppUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> NodePreferences:
+    if not (body.transfer_rename_prefix or body.transfer_rename_suffix):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Set a prefix or a suffix: with neither, the old node would keep the same name.",
+        )
+    await settings_store.set_many(
+        db,
+        {
+            settings_store.TRANSFER_RENAME_PREFIX: body.transfer_rename_prefix,
+            settings_store.TRANSFER_RENAME_SUFFIX: body.transfer_rename_suffix,
+        },
+    )
+    await db.commit()
+    return body

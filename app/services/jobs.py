@@ -1,4 +1,4 @@
-"""In-process registry of running provisioning jobs (install / uninstall).
+"""In-process registry of running provisioning jobs (install / uninstall / transfer).
 
 Provisioning runs as a long-lived asyncio task rather than a FastAPI
 ``BackgroundTask`` so that we can
@@ -20,7 +20,7 @@ from typing import Literal
 
 logger = logging.getLogger(__name__)
 
-JobKind = Literal["install", "uninstall"]
+JobKind = Literal["install", "uninstall", "transfer"]
 
 # node id -> (kind, task)
 _jobs: dict[int, tuple[JobKind, asyncio.Task]] = {}

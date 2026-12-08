@@ -7,9 +7,11 @@ import type {
   NodeEvent,
   NodeInstallRequest,
   NodeManualCreate,
+  NodePreferences,
   NodeRetryRequest,
   NodeRetryResponse,
   NodeServerInfo,
+  NodeTransferRequest,
   ManagerUser,
   Panel,
   PanelAddress,
@@ -119,6 +121,9 @@ export const api = {
   startUpdate: (version = "") => request<UpdateStatus>("POST", "/api/system/update", { version }),
   setUpdatePreferences: (enabled: boolean, interval_hours: number) =>
     request<UpdateStatus>("PUT", "/api/system/update-preferences", { enabled, interval_hours }),
+  nodePreferences: () => request<NodePreferences>("GET", "/api/system/node-preferences"),
+  setNodePreferences: (body: NodePreferences) =>
+    request<NodePreferences>("PUT", "/api/system/node-preferences", body),
 
   // panels
   listPanels: () => request<Panel[]>("GET", "/api/panels"),
@@ -174,6 +179,9 @@ export const api = {
     request<SyncPlan>("GET", `/api/panels/${panelId}/nodes/sync`),
   syncApply: (panelId: number, body: { add_panel_node_ids: number[]; remove_node_ids: number[] }) =>
     request<SyncApplyResult>("POST", `/api/panels/${panelId}/nodes/sync`, body),
+  /** Move a node to another server under the same name, ports and core. */
+  transferNode: (panelId: number, nodeId: number, body: NodeTransferRequest) =>
+    request<Node>("POST", `/api/panels/${panelId}/nodes/${nodeId}/transfer`, body),
   /** Attach (or replace) the SSH credentials of the server a node runs on. */
   attachServer: (panelId: number, nodeId: number, body: NodeServerInfo) =>
     request<Node>("POST", `/api/panels/${panelId}/nodes/${nodeId}/server`, body),

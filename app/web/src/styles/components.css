@@ -363,7 +363,8 @@
   opacity: 0.5;
   cursor: default;
 }
-.checkrow input[type="checkbox"] {
+.checkrow input[type="checkbox"],
+.checkrow input[type="radio"] {
   flex: none;
   margin: 2px 0 0;
   width: 18px;

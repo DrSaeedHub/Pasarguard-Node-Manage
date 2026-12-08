@@ -58,6 +58,15 @@ fresh for you.
   installs everything the node needs on that server and registers it, showing
   you the live progress as it goes.
 
+**Transfer a node to another server.** From a node's menu, give the new
+server's IP and SSH password and the manager installs that exact node there —
+same name, install name, ports, protocol, core and API key — then points the
+panel at it. You choose what happens to the node on the panel (edit it in
+place, delete it and create a new one, or keep the old one renamed and
+disabled), and whether to uninstall it from the old server once the switch is
+done. The old server keeps serving until the switch, and if anything fails
+before it, nothing on the panel changes.
+
 **Remove a node** from the manager, from the panel, and — if you like — from the
 server it's on, all in one step.
 
@@ -84,6 +93,8 @@ Everything about the panel itself lives under **Settings**:
 - **Account** — change your own username or password.
 - **Accounts** — add or remove the people who can sign in. Everyone who can sign
   in can see every panel, so treat adding an account like sharing the password.
+- **Nodes** — the prefix and suffix a transferred node's old panel copy is
+  renamed with (`DELETE_` by default; `_2`, `_3`… is added if the name is taken).
 - **Address** — change the port or the secret web path. The panel tells you the
   new address and applies it when you restart.
 - **Updates** — check for and install new versions, or turn off the automatic

@@ -8,6 +8,7 @@ import { NodeLogSheet } from "../components/NodeLogSheet";
 import { NodeRow } from "../components/NodeRow";
 import { NodeTable } from "../components/NodeTable";
 import { RetryInstallSheet } from "../components/RetryInstallSheet";
+import { TransferNodeSheet } from "../components/TransferNodeSheet";
 import { api } from "../lib/api";
 import { usePanels } from "../lib/panels";
 import { useToast } from "../lib/toast";
@@ -41,6 +42,7 @@ export function NodesAll() {
   const [log, setLog] = useState<{ node: Node; panelId: number } | null>(null);
   const [attach, setAttach] = useState<{ node: Node; panelId: number } | null>(null);
   const [del, setDel] = useState<{ node: Node; panelId: number } | null>(null);
+  const [transfer, setTransfer] = useState<{ node: Node; panelId: number } | null>(null);
   const [retry, setRetry] = useState<{ node: Node; panelId: number } | null>(null);
 
   /**
@@ -198,6 +200,7 @@ export function NodesAll() {
           onKeys={() => setKeys(menu.node)}
           onLog={() => setLog(menu)}
           onAttach={() => setAttach(menu)}
+          onTransfer={() => setTransfer(menu)}
           onDelete={() => setDel(menu)}
         />
       )}
@@ -212,6 +215,20 @@ export function NodesAll() {
           onClose={() => setAttach(null)}
           onDone={() => {
             setAttach(null);
+            void load();
+          }}
+        />
+      )}
+      {transfer && (
+        <TransferNodeSheet
+          panelId={transfer.panelId}
+          node={transfer.node}
+          onClose={() => {
+            setTransfer(null);
+            void load();
+          }}
+          onDone={() => {
+            setTransfer(null);
             void load();
           }}
         />

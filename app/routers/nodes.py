@@ -37,6 +37,7 @@ from ..schemas import (
     NodeRetryRequest,
     NodeRetryResponse,
     NodeServerRequest,
+    NodeTransferRequest,
     PreflightResponse,
     SyncAddCandidate,
     SyncApplyRequest,
@@ -56,6 +57,7 @@ from ..services.node_service import (
     slugify_node_name,
 )
 from ..services import sync_service
+from ..services.transfer_service import TransferOptions, run_transfer_job
 from ..services.ssh_service import SshTarget, preflight
 
 logger = logging.getLogger(__name__)
@@ -532,6 +534,93 @@ async def attach_server(
 
     labels = await _label_maps(db)
     return _to_response(node, server, labels, None)
+
+
+@router.post("/{node_id}/transfer", response_model=NodeResponse, status_code=status.HTTP_202_ACCEPTED)
+async def transfer_node(
+    node_id: int,
+    body: NodeTransferRequest,
+    panel: Panel = Depends(get_owned_panel),
+    db: AsyncSession = Depends(get_db),
+) -> NodeResponse:
+    """Move a node to another server, keeping it the same node.
+
+    Installs it on the new server under the same install name, ports and
+    protocol, switches the panel over (edit in place, delete-and-recreate, or
+    keep the old one renamed and disabled), then optionally uninstalls it from
+    the old server. Runs in the background; follow it through ``/events``.
+    """
+    node = await _get_node(db, panel.PanelID, node_id)
+
+    if jobs.is_running(node_id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A job is already running for this node. Wait for it to finish or cancel it first.",
+        )
+    if node.NodeProvisionStatusTypeID in (ProvisionStatus.UNINSTALLING, ProvisionStatus.UNINSTALLED):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This node is being removed and cannot be moved.")
+    if body.ssh.auth_type == "password" and not body.ssh.password:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A password is required for password auth.")
+    if body.ssh.auth_type == "key" and not body.ssh.private_key:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A private key is required for key auth.")
+
+    old_server = await db.get(Server, node.ServerID) if node.ServerID else None
+    if body.uninstall_old and old_server is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "No SSH access is saved for the old server, so it cannot be uninstalled there. "
+            "Add SSH access first, or move it without uninstalling.",
+        )
+    new_host = body.ssh.host.strip()
+    same_host = {h.strip().lower() for h in (old_server.Host if old_server else "", node.Address) if h}
+    if new_host.lower() in same_host:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"{new_host} is the server this node already runs on. Choose a different server.",
+        )
+
+    auth_type_id = SshAuthType.PASSWORD if body.ssh.auth_type == "password" else SshAuthType.PRIVATE_KEY
+    new_server = Server(
+        Host=new_host,
+        SshPort=body.ssh.ssh_port,
+        SshUsername=body.ssh.ssh_username.strip() or "root",
+        SshAuthTypeID=auth_type_id,
+        SshPasswordEncrypted=encrypt_secret(body.ssh.password) if body.ssh.auth_type == "password" else None,
+        SshPrivateKeyEncrypted=encrypt_secret(body.ssh.private_key) if body.ssh.auth_type == "key" else None,
+        SshKeyPassphraseEncrypted=encrypt_secret(body.ssh.key_passphrase) if body.ssh.key_passphrase else None,
+    )
+    db.add(new_server)
+    await db.flush()
+
+    previous_status = node.NodeProvisionStatusTypeID
+    if previous_status == ProvisionStatus.TRANSFERRING:
+        previous_status = ProvisionStatus.INSTALL_FAILED if node.ServerID else ProvisionStatus.MANUAL
+    opts = TransferOptions(
+        new_server_id=new_server.ServerID,
+        address=(body.address or new_host).strip(),
+        panel_action=body.panel_action,
+        uninstall_old=body.uninstall_old,
+        remove_old_data=body.remove_old_data,
+        keep_api_key=body.keep_api_key,
+        smart_ports=body.smart_port_selection,
+        force_reinstall=body.force_reinstall,
+        previous_status=previous_status,
+    )
+    node.NodeProvisionStatusTypeID = ProvisionStatus.TRANSFERRING
+    await db.commit()
+
+    if not jobs.start(node_id, "transfer", lambda: run_transfer_job(node_id, opts)):
+        node.NodeProvisionStatusTypeID = previous_status
+        new_server.IsDeleted = True
+        await db.commit()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A job is already running for this node. Wait for it to finish or cancel it first.",
+        )
+
+    await db.refresh(node)
+    labels = await _label_maps(db)
+    return _to_response(node, old_server, labels, None)
 
 
 @router.post("/test-ssh", response_model=PreflightResponse)

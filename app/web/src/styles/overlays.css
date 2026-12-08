@@ -497,6 +497,11 @@
   line-height: 1.45;
   color: var(--text-muted);
 }
+.actions__i:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: none;
+}
 .actions__i--danger .actions__t {
   color: var(--err);
 }

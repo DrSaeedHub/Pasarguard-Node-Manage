@@ -38,6 +38,11 @@ WEB_PATH = "system.web_path"
 ENV_SEED = "system.env_seed"
 UPDATE_CHECK_ENABLED = "system.update_check_enabled"
 UPDATE_CHECK_INTERVAL_HOURS = "system.update_check_interval_hours"
+#: What a node moved to another server leaves its old panel copy called, when
+#: the operator chooses to keep that copy renamed and disabled:
+#: ``<prefix><old name><suffix>``.
+TRANSFER_RENAME_PREFIX = "nodes.transfer_rename_prefix"
+TRANSFER_RENAME_SUFFIX = "nodes.transfer_rename_suffix"
 
 #: Everything the Settings page may read or write, with the default that applies
 #: when the key has never been set. Anything not listed here is not a setting.
@@ -47,6 +52,8 @@ DEFAULTS: dict[str, Any] = {
     WEB_PATH: settings.normalised_web_path,
     UPDATE_CHECK_ENABLED: settings.update_check_enabled,
     UPDATE_CHECK_INTERVAL_HOURS: settings.update_check_interval_hours,
+    TRANSFER_RENAME_PREFIX: "DELETE_",
+    TRANSFER_RENAME_SUFFIX: "",
 }
 
 

@@ -76,7 +76,7 @@ export function PanelStatusPill({ status }: { status: string }) {
  */
 export function ProvisionTag({ status }: { status: string }) {
   if (!status || status === "Manual" || status === "Installed") return null;
-  const busy = /Installing|Pending|Uninstalling/.test(status);
+  const busy = /Installing|Pending|Uninstalling|Transferring/.test(status);
   const bad = /Failed|Cancelled/.test(status);
   const label = status.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
   return <Pill kind={bad ? "err" : busy ? "busy" : "warn"} label={label} />;

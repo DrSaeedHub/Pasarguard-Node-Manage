@@ -22,6 +22,7 @@ import { Pill } from "../ui/Status";
 const SECTIONS = [
   { id: "account", label: "Account", blurb: "Your username and password." },
   { id: "accounts", label: "Accounts", blurb: "Who else can sign in." },
+  { id: "nodes", label: "Nodes", blurb: "What a transferred node leaves behind on the panel." },
   { id: "address", label: "Address", blurb: "The port and secret path the panel is served on." },
   { id: "updates", label: "Updates", blurb: "Version, release checks, and installing them." },
   { id: "system", label: "System", blurb: "Paths, database and service state." },
@@ -141,6 +142,7 @@ function SectionBody({
 }) {
   if (id === "account") return <AccountSection />;
   if (id === "accounts") return <AccountsSection />;
+  if (id === "nodes") return <NodesSection />;
   if (id === "address") return <AddressSection info={info} onSaved={onSaved} />;
   if (id === "updates") return <UpdatesSection info={info} onSaved={onSaved} />;
   if (id === "system") return <SystemSection info={info} onRefresh={onSaved} />;
@@ -654,6 +656,91 @@ function AddressSection({ info, onSaved }: { info: SystemInfo | null; onSaved: (
         )}
       </div>
     </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════ nodes ══ */
+
+function NodesSection() {
+  const toast = useToast();
+  const [prefix, setPrefix] = useState("DELETE_");
+  const [suffix, setSuffix] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .nodePreferences()
+      .then((p) => {
+        setPrefix(p.transfer_rename_prefix);
+        setSuffix(p.transfer_rename_suffix);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const p = await api.setNodePreferences({
+        transfer_rename_prefix: prefix,
+        transfer_rename_suffix: suffix,
+      });
+      setPrefix(p.transfer_rename_prefix);
+      setSuffix(p.transfer_rename_suffix);
+      toast.push("ok", "Saved");
+    } catch (err) {
+      toast.push("err", err instanceof ApiError ? err.message : "Not saved");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="card set__card" onSubmit={save}>
+      <p className="hint" style={{ marginTop: 0 }}>
+        When a node is transferred with “rename and disable”, the old panel node is renamed to{" "}
+        <span className="mono">prefix + name + suffix</span>. If that name is already taken on the
+        panel, _2, _3… is added.
+      </p>
+      <div className="row2">
+        <div className="field">
+          <label htmlFor="n-pre">Prefix</label>
+          <input
+            id="n-pre"
+            className="input mono"
+            value={prefix}
+            onChange={(e) => setPrefix(e.target.value)}
+            maxLength={64}
+            disabled={!loaded}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="n-suf">Suffix</label>
+          <input
+            id="n-suf"
+            className="input mono"
+            value={suffix}
+            onChange={(e) => setSuffix(e.target.value)}
+            maxLength={64}
+            disabled={!loaded}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </div>
+      </div>
+      <div className="hint" style={{ marginBottom: "var(--s3)" }}>
+        Example: <span className="mono">{`${prefix}DE node${suffix}`}</span>
+      </div>
+      <button className="btn btn--primary" disabled={busy || !loaded || (!prefix && !suffix)}>
+        {busy && <span className="spin" />} Save
+      </button>
+    </form>
   );
 }
 

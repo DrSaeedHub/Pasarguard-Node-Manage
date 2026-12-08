@@ -336,6 +336,37 @@ class NodeDeleteRequest(BaseModel):
     force: bool = False
 
 
+class NodeTransferRequest(BaseModel):
+    """Move a node to another server, keeping it the same node.
+
+    Only the new server's SSH access is required: the install name, ports,
+    protocol, core and the rest are taken from the node as it is now.
+    """
+    ssh: SshInfo
+    #: The address the panel will reach the node at. Defaults to the SSH host.
+    address: Optional[str] = Field(default=None, max_length=256)
+    #: What becomes of the node on the panel:
+    #: ``replace`` edits it in place (same id, same usage history);
+    #: ``delete`` creates a new panel node and deletes the old one;
+    #: ``rename`` renames the old one with the configured prefix/suffix,
+    #: disables it, and creates a new one under the original name.
+    panel_action: Literal["replace", "delete", "rename"] = "replace"
+    #: Run ``pg-node uninstall`` on the old server once the panel has switched.
+    uninstall_old: bool = False
+    remove_old_data: bool = True
+    #: Install the new copy with the node's current API key.
+    keep_api_key: bool = True
+    smart_port_selection: bool = True
+    #: Answer "yes" if the new server already has a node with this install name.
+    force_reinstall: bool = False
+
+
+class NodePreferences(BaseModel):
+    """How the manager names the old panel node a transfer keeps."""
+    transfer_rename_prefix: str = Field(default="DELETE_", max_length=64)
+    transfer_rename_suffix: str = Field(default="", max_length=64)
+
+
 class NodeEventResponse(BaseModel):
     id: int
     type: str

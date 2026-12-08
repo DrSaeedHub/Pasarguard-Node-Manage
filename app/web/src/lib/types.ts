@@ -36,7 +36,7 @@ export interface Node {
   status_message: string | null;
   /** An install/uninstall task is running for this node right now. */
   job_running: boolean;
-  job_kind: "install" | "uninstall" | null;
+  job_kind: "install" | "uninstall" | "transfer" | null;
   /** The manager can re-run the install for this node. */
   can_retry: boolean;
   has_server: boolean;
@@ -272,4 +272,27 @@ export interface UpdateStatus {
   /** False when this installation cannot update itself; `reason` says why. */
   can_apply: boolean;
   reason: string;
+}
+
+/** Move a node to another server, keeping it the same node. */
+export interface NodeTransferRequest {
+  ssh: SshInfo;
+  /** The address the panel reaches the node at; defaults to the SSH host. */
+  address?: string;
+  /**
+   * What becomes of the node on the panel: edit it in place, replace it with a
+   * new one, or keep the old one renamed and disabled next to the new one.
+   */
+  panel_action: "replace" | "delete" | "rename";
+  uninstall_old: boolean;
+  remove_old_data: boolean;
+  keep_api_key: boolean;
+  smart_port_selection: boolean;
+  force_reinstall: boolean;
+}
+
+/** How a transferred node's old panel copy is renamed: `<prefix><name><suffix>`. */
+export interface NodePreferences {
+  transfer_rename_prefix: string;
+  transfer_rename_suffix: string;
 }

@@ -37,6 +37,7 @@ const REPO = "DrSaeedHub/Pasarguard-Node-Manage";
 const SETTINGS_SECTIONS = [
   { id: "account", label: "Account" },
   { id: "accounts", label: "Accounts" },
+  { id: "nodes", label: "Nodes" },
   { id: "address", label: "Address" },
   { id: "updates", label: "Updates" },
   { id: "system", label: "System" },

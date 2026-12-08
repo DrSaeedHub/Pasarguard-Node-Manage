@@ -1,6 +1,6 @@
 import type { Node } from "../lib/types";
 import { Sheet } from "../ui/Sheet";
-import { IconKey, IconLink, IconTerminal, IconTrash } from "../ui/Icon";
+import { IconKey, IconLink, IconTerminal, IconTransfer, IconTrash } from "../ui/Icon";
 
 /**
  * Everything you can do to one node.
@@ -16,6 +16,7 @@ export function NodeActionsSheet({
   onKeys,
   onLog,
   onAttach,
+  onTransfer,
   onDelete,
 }: {
   node: Node;
@@ -23,6 +24,7 @@ export function NodeActionsSheet({
   onKeys: () => void;
   onLog: () => void;
   onAttach: () => void;
+  onTransfer: () => void;
   onDelete: () => void;
 }) {
   const go = (fn: () => void) => () => {
@@ -58,6 +60,18 @@ export function NodeActionsSheet({
             </span>
           </button>
         )}
+
+        <button className="actions__i" onClick={go(onTransfer)} disabled={node.job_running}>
+          <IconTransfer size={17} />
+          <span>
+            <span className="actions__t">Transfer node</span>
+            <span className="actions__s">
+              {node.job_running
+                ? `Wait for the running ${node.job_kind} to finish`
+                : "Move it to another server — same name, ports and core"}
+            </span>
+          </span>
+        </button>
 
         <button className="actions__i actions__i--danger" onClick={go(onDelete)}>
           <IconTrash size={17} />
